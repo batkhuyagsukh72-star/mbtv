@@ -12,7 +12,7 @@
     { id: 'am', name: '30 хоног', days: 30, price: 29900, kind: 'adult', art: 34 }
   ];
   const BANKS = ['Хаан банк', 'Голомт', 'ХХБ', 'Төрийн банк', 'Хас банк', 'Капитрон', 'Богд банк', 'М банк', 'Ард апп', 'SocialPay', 'MonPay', 'Бусад'];
-  const RENT_H = 48, PIN = 4, COOL = 60;
+  let CFGS = {}, REV = 0, RTOP = null; const RENT_H = 48, PIN = 4, COOL = 60;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const phone = matchMedia('(max-width:759px)');
   const mouse = matchMedia('(hover:hover) and (pointer:fine)');
@@ -32,17 +32,34 @@
   /* киноны жагсаалт солигдсон тул хуучин демо захиалга, тохиргоог нэг удаа цэвэрлэнэ (өөрөө нэмсэн кино IndexedDB-д үлдэнэ) */
   if (S.get('dv', 0) !== 3) { ['orders', 'over', 'prog', 'rent', 'save', 'want', 'notices', 'promoSeen'].forEach(S.del); S.set('dv', 3); }
   const over = () => Object.assign({ films: {}, plans: {}, maint: false }, REAL ? {} : S.get('over', {}));
+  /* жинхэнэ горимд киноны жагсаалт, үнэ, тохиргоо серверээс. Зураг нь сайтын өөрийн файлаас, шинэ киных серверээс */
+  const applyCat = c => {
+    if (!c || !c.films) return; const base = {}; window.KTV_FILMS.forEach(m => { base[m.id] = m; }); CFGS = c.cfg || {}; REV = c.rev; RTOP = c.top || null;
+    FILMS = c.films.map(f => { const b = base[f.id], m = f.m || {}; if (!b && !m.img) return null; const o = Object.assign({}, b || { L: 0, e: 0, top: 0, px: [0, 1], ar: .75, d: '', s: '', g: '' }, m, { id: f.id, n: f.n, p: f.p, x: f.x ? 1 : 0, off: f.off ? 1 : 0, soon: f.soon ? 1 : 0, nw: f.nw, v: f.v || 0 }); if (f.tg) o.tg = f.tg; ['g', 'd', 's', 'hero'].forEach(k => { if (f[k] !== undefined) o[k] = f[k]; }); if (o.x) { o.g = '18+'; o.hero = 0; } return o; }).filter(Boolean);
+    PLANS.forEach(p => { if (c.plans && c.plans[p.id]) p.price = c.plans[p.id].price; });
+  };
+  if (REAL) applyCat(S.get('cat', null));
   const setOver = fn => { const o = over(); fn(o); S.set('over', o); };
   const all = () => { const o = over().films; return FILMS.map(m => Object.assign({}, m, o[m.id] || {})); };
   const film = id => all().find(m => m.id === +id);
   const shown = () => all().filter(m => !m.off);
-  const normal = () => shown().filter(m => !m.x);
-  const adults = () => shown().filter(m => m.x);
+  const normal = () => shown().filter(m => !m.x && !m.soon);
+  const adults = () => shown().filter(m => m.x && !m.soon);
+  const soons = () => shown().filter(m => m.soon && !m.x);
+  const topTen = () => (RTOP || TOP).map(film).filter(m => m && !m.off && !m.x && !m.soon);
   const newest = () => normal().sort((a, b) => b.id - a.id);
   const heroes = () => { const own = normal().filter(m => m.own && m.hero).sort((a, b) => b.id - a.id), l = HERO.map(film).filter(m => m && !m.off && !m.x && m.hero), ex = normal().filter(m => !m.own && m.hero && !HERO.includes(m.id)); return [...own, ...l, ...ex].slice(0, 6); };
   const plans = () => { const o = over().plans; return PLANS.map(p => Object.assign({}, p, o[p.id] || {})); };
   const plan = id => plans().find(p => p.id === id);
   const minVip = () => Math.min(...plans().filter(p => p.kind === 'vip').map(p => p.price));
+
+  const HEROES = ['Тэрбумтан', 'Хаан, хатан', 'Мафи', 'Цэрэг, командлагч', 'Хүчирхэг эмэгтэй', 'Хүүхэд, ихрүүд', 'Ээж', 'Эмч', 'Мангас, ид шид'], STORIES = ['Нууц төрх', 'Олон жилийн нууц', 'Өшөө авалт', 'Урвалт', 'Гэрлэлт', 'Хориотой хайр', 'Дахин боломж', 'Санамсаргүй учрал'];
+  const tags = m => m.tg || [];
+  /* таны үзсэн, хадгалсан, авсан киноны төрөл, түүхтэй төстэйг эхэнд гаргана */
+  const taste = () => { const w = {}, add = (m, k) => { if (!m || m.x) return; [m.g, ...tags(m)].forEach(t => { w[t] = (w[t] || 0) + k; }); }; Object.keys(S.get('prog', {})).forEach(i => add(film(i), 2)); Object.keys(S.get('rent', {})).forEach(i => add(film(i), 3)); S.get('save', []).forEach(i => add(film(i), 2)); S.get('looked', []).forEach(i => add(film(i), 1)); return w; };
+  const near = (m, x) => (x.g === m.g ? 2 : 0) + tags(m).filter(t => tags(x).includes(t)).length * 3;
+  const forYou = () => { const w = taste(); if (Object.keys(w).length < 2) return []; const had = new Set([...Object.keys(S.get('prog', {})), ...Object.keys(S.get('rent', {}))].map(Number)); return normal().filter(m => !had.has(m.id)).map(m => [m, [m.g, ...tags(m)].reduce((s, t) => s + (w[t] || 0), 0)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1] || b[0].id - a[0].id).slice(0, 10).map(x => x[0]); };
+  const many = n => n >= 1000 ? (n / 1000).toFixed(n < 10000 ? 1 : 0).replace('.0', '') + ' мянган' : String(n);
 
   /* ---------- туслах ---------- */
   const $ = (s, r) => (r || document).querySelector(s);
@@ -76,7 +93,7 @@
   const fr = m => `--fr:${m.room};--fra:${m.room}b8;--fl:${m.lit};--fl2:${mix(m.lit)}`;
   /* зургийн зам: демо кино файлаас, эзний оруулсан кино энэ хөтчийн сангаас */
   const URLS = {};
-  const src = (m, k) => m.own ? (URLS[m.id] || {})[k] || '' : `a/${m.id}${k}.webp`;
+  const src = (m, k) => m.img ? m.img + k + '.webp' : m.own ? (URLS[m.id] || {})[k] || '' : `a/${m.id}${k}.webp`;
   const go = h => { if (location.hash === h) render(); else location.hash = h; };
   /* ---------- сервер ---------- */
   const NET = 'Интернэт холболтоо шалгаад дахин оролдоно уу.';
@@ -88,17 +105,33 @@
       const j = x.status === 204 ? {} : (await x.json()) || {}; if (j.error === 'auth') { leave(); return { error: 'Дахин нэвтэрнэ үү.', auth: true }; } return j;
     } catch (e) { return { error: NET }; } finally { clearTimeout(t); }
   };
+  const ck = () => { try { return (/(?:^|; )mb_t=([a-f0-9]{64})/.exec(document.cookie) || [])[1] || ''; } catch (e) { return ''; } };
+  const setTok = t => { if (t) S.set('tok', t); else S.del('tok'); try { document.cookie = 'mb_t=' + (t || '') + '; path=/; max-age=' + (t ? 34560000 : 0) + '; samesite=lax' + (location.protocol === 'https:' ? '; secure' : ''); } catch (e) {} };
   const tok = () => S.get('tok', ''), PAYS = {};
+  if (REAL && !tok() && ck()) S.set('tok', ck());
+  /* нэг утас Фэйсбүүк, Chrome, Safari-аас орсон ч нэг төхөөрөмж гэж тооцогдоно */
+  const UA = navigator.userAgent || '';
+  const FP = (() => { const os = ((UA.match(/\(([^)]+)\)/) || [])[1] || '').replace(/;\s*wv\b/, '').replace(/\s*Build\/.*$/, ''); let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {} const q = [os, screen.width, screen.height, window.devicePixelRatio, tz, (navigator.language || '').slice(0, 2), navigator.hardwareConcurrency || '', navigator.maxTouchPoints || ''].join('|'); let a = 0x811c9dc5, b = 0x01000193; for (let i = 0; i < q.length; i++) { const c = q.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = Math.imul(b ^ c, 2246822507) >>> 0; } return 'fp-' + a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0'); })();
+  const DEV = { _fp: FP, _label: (/iPhone/.test(UA) ? 'iPhone' : /iPad/.test(UA) ? 'iPad' : /Android/.test(UA) ? 'Android' : /Windows/.test(UA) ? 'Windows' : /Mac OS X/.test(UA) ? 'Mac' : 'Төхөөрөмж') + ', ' + (/FBAN|FBAV|Messenger/.test(UA) ? 'Facebook' : /Edg\//.test(UA) ? 'Edge' : /CriOS|Chrome\//.test(UA) ? 'Chrome' : /FxiOS|Firefox\//.test(UA) ? 'Firefox' : /Safari\//.test(UA) ? 'Safari' : 'хөтөч') };
   const conv = o => Object.assign({}, o, { ref: o.kind === 'rent' ? +o.ref : o.ref, method: 'qpay', uid: (S.get('user', {}) || {}).id });
-  const leave = () => ['tok', 'user', 'rent', 'plans', 'orders', 'notices', 'dev'].forEach(S.del);
-  const take = me => { if (!me) return; S.set('user', me.user); S.set('rent', me.rent); S.set('plans', me.plans); S.set('orders', me.orders.map(conv)); S.set('notices', me.notices); S.set('dev', me.devices); };
+  const leave = () => { setTok(''); ['user', 'rent', 'plans', 'orders', 'notices', 'dev', 'gw', 'save', 'remind', 'prog', 'looked'].forEach(S.del); };
+  const take = me => { if (!me) return; S.set('user', me.user); S.set('rent', me.rent); S.set('plans', me.plans); S.set('orders', me.orders.map(conv)); S.set('notices', me.notices); S.set('dev', me.devices); S.set('gw', me.gift || 0); FULL = me.full || null; if (me.saves) S.set('save', me.saves); if (me.remind) S.set('remind', me.remind); if (me.prog) { const p = S.get('prog', {}); Object.keys(me.prog).forEach(i => { if (!p[i] || p[i].t < me.prog[i].t) p[i] = me.prog[i]; }); S.set('prog', p); } };
+  let FULL = null;
+  /* нэвтрэхээс өмнө хадгалсан кинонууд бүртгэлд нь нэмэгдэнэ */
+  const join = me => { const l = S.get('save', []).filter(i => !(me.saves || []).includes(i)).slice(0, 20); take(me); if (l.length) { S.set('save', [...l, ...S.get('save', [])]); l.forEach(i => rpc('save', { _token: tok(), _film: i, _on: true })); } };
   let syncAt = 0;
   /* серверээс эрх, захиалгаа шинэчилнэ. Апп-аас буцаж ирэхэд ч ажиллана */
   const sync = async force => {
     if (!REAL || !tok() || (!force && Date.now() - syncAt < 2e4)) return; syncAt = Date.now();
     const sig = () => JSON.stringify(['rent', 'plans', 'notices', 'user'].map(k => S.get(k, null)).concat(S.get('orders', []).map(o => o.code + o.status))), a = sig(), m = await rpc('me', { _token: tok() });
-    if (m.auth) return render(); if (m.error) return; take(m); if (sig() !== a && !dlg.open && !/^\/(watch|login)/.test(parse().p)) render();
+    if (m.auth) return render(); if (m.error) return; take(m); head(); if (FULL) full(); if (sig() !== a && !dlg.open && !/^\/(watch|login)/.test(parse().p)) render();
   };
+  /* 2 төхөөрөмжийн хязгаар: алийг нь гаргахаа хэрэглэгч өөрөө сонгоно */
+  function full() {
+    if (!FULL || !FULL.length || ($('#fdl') && dlg.open)) return; const l = FULL;
+    openDlg(`<div id="fdl"><h3 id="dlgT">Нэг бүртгэлээр ${CFGS.devices || 2} төхөөрөмжөөс үзнэ</h3><p style="margin-top:8px">Аль төхөөрөмжийг гаргах вэ?</p><ul class="ls">${l.map(d => `<li style="grid-template-columns:minmax(0,1fr) auto"><div><b>${esc(d.label)}</b><small class="n">Сүүлд ${dt(d.seen, true)}</small></div><button class="b sm" type="button" data-kick="${esc(d.id)}">Гаргах</button></li>`).join('')}</ul></div>`);
+    on('[data-kick]', 'click', async (e, b) => { b.disabled = true; const x = await rpc('drop', { _token: tok(), _id: b.dataset.kick }); if (x.error) { b.disabled = false; return toast(x.error); } FULL = null; closeDlg(); take(x); if (FULL) return full(); toast('Энэ төхөөрөмж нэмэгдлээ'); render(); });
+  }
   const weak = p => /^(\d)\1+$/.test(p) || '01234567890'.includes(p) || '9876543210'.includes(p) || ['1212', '2580', '1122', '6969'].includes(p);
   const inApp = () => /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Messenger|Line\//i.test(navigator.userAgent || '');
   let toastT;
@@ -158,7 +191,7 @@
     const pr = o.prog ? prog(m) : 0, up = !o.z && !m.L && vis > need ? Math.min(.13, vis / need - 1) : 0; // хавтгай постерыг тайрахгүй, хүрээг нь дээш сунгаж бүтнээр харуулна
     return `<span class="pb${gap ? ' gp' : ''}" data-id="${m.id}"${o.at || ''} style="${fr(m)};--L:${m.L};--Y:${Y};--E:${m.e || 0};--ar:${m.ar};--z:${z}${m.bt ? ';--bt:' + m.bt : ''}${up ? ';--up:' + up.toFixed(4) : ''}"><span class="t3"><span class="sc"><img class="im" src="${src(m, 'ps')}" alt="" loading="lazy" decoding="async"></span>${m.L ? `<img class="po" src="${src(m, 'ts')}" alt="" loading="lazy" decoding="async">` : ''}${o.in || ''}${pr ? `<span class="pr"><i style="width:${pr}%"></i></span>` : ''}</span></span>`;
   }
-  const card = (m, o) => `<a class="pc" href="#/${o && o.prog && access(m) ? 'watch' : 'm'}/${m.id}">${screen(m, o)}<span class="nm">${esc(T(m))}</span><span class="ln"><span>${o && o.prog ? prog(m) + '% үзсэн' : esc(m.g)}</span><span class="n">${o && o.prog ? '' : access(m) ? 'Нээлттэй' : money(m.p)}</span></span></a>`;
+  const card = (m, o) => `<a class="pc" href="#/${o && o.prog && access(m) ? 'watch' : 'm'}/${m.id}">${screen(m, o)}<span class="nm">${esc(T(m))}</span><span class="ln"><span>${o && o.prog ? prog(m) + '% үзсэн' : m.nw && !(o && o.nn) ? '<b class="nwb">Шинэ</b> ' + esc(m.g) : esc(m.g)}</span><span class="n">${o && o.prog ? '' : m.soon ? 'Удахгүй' : access(m) ? 'Нээлттэй' : money(m.p)}</span></span></a>`;
   const row = (list, o) => `<div class="rw">${list.map(m => card(m, o)).join('')}</div>`;
   /* хулгана дээгүүр явахад постер эргэж, дүр урагш гарна */
   function tilt(e) {
@@ -186,7 +219,7 @@
   const trail = m => m.id >= 100 ? '' : `<button class="b s" type="button" data-trailer="${m.id}">${I.film}Трейлер</button>`;
   function home(promo) {
     const hs = heroes(), cont = user() ? shown().filter(m => access(m) && prog(m) && (!m.x || ageOk())) : [];
-    const top = TOP.map(film).filter(m => m && !m.off && !m.x), t0 = top[0], nw = newest();
+    const top = topTen(), t0 = top[0], nw = newest(), fy = forYou(), sn = soons();
     const rooms = GENRES.map(g => { const l = nw.filter(m => m.g === g); return [g, l.find(m => m.own && m.L) || (CFG.rooms[g] && l.find(m => m.id === CFG.rooms[g])) || l.find(m => m.L) || l[0], l.length]; })  .filter(r => r[2]).sort((a, b) => b[2] - a[2]).slice(0, 6);
     const hero = phone.matches
       ? `<div class="cf" id="cf" aria-roledescription="carousel">${hs.map(m => screen(m, { plain: true })).join('')}</div><div class="cfi" id="cfi" aria-live="polite"></div><div class="dots" id="ch">${hs.map((m, i) => `<button type="button" data-i="${i}" aria-label="${esc(T(m))}"><i></i></button>`).join('')}</div>`
@@ -195,13 +228,15 @@
     return `<h1 class="sr">MBTV. Онлайн кино түрээс, VIP багц</h1>
     <section class="w" aria-label="Онцлох кино" data-hero>${hero}</section>
     ${cont.length ? `<section class="w sec"><h2>Үргэлжлүүлж үзэх</h2>${row(cont, { prog: true })}</section>` : ''}
+    ${fy.length > 4 ? `<section class="w sec" data-room="${fy[0].id}"><h2>Танд таарах кино</h2>${row(fy)}</section>` : ''}
     <section class="w sec" data-room="${nw[0].id}"><div class="sh"><h2>Шинэ кино</h2><a class="lk" href="#/movies">Бүх кино</a></div><div class="gr t10">${nw.slice(0, 12).map(m => card(m)).join('')}</div></section>
-    ${top.length > 4 ? `<section class="w sec" data-room="${t0.id}"><h2>Эхний арав</h2>
+    ${top.length > 4 ? `<section class="w sec" data-room="${t0.id}"><h2>${RTOP ? 'Хамгийн их үзсэн арав' : 'Эхний арав'}</h2>
       <div class="tp"><ol id="tp">${top.map((m, i) => `<li><a href="#/m/${m.id}" data-id="${m.id}"${i ? '' : ' class="on"'}><span class="rk n">${i + 1}</span><span class="im"><img src="${src(m, 'ps')}" alt="" loading="lazy" width="440" height="660"></span><span class="nm">${esc(T(m))}</span><span class="m n">${esc(m.g)}, ${money(m.p)}</span></a></li>`).join('')}</ol>
       <div class="pv" id="pv" aria-hidden="true">${screen(t0, { plain: true })}</div></div></section>` : ''}
     <section class="w sec" data-room="${rooms[0][1].id}"><div class="sh"><h2>Төрлөөр үзэх</h2><button class="b s sm" type="button" data-pickme>${I.dice}Надад сонгож өг</button></div><div class="rms">${rooms.map(([g, m, n]) => `<a class="rm" href="#/movies?g=${encodeURIComponent(g)}" data-id="${m.id}">${screen(m, { plain: true, z: phone.matches ? 1.24 : 1, in: `<span class="gn"><b class="h">${g}</b><span class="n">${n} кино</span></span>` })}</a>`).join('')}</div></section>
+    ${sn.length ? `<section class="w sec" data-room="${sn[0].id}"><h2>Удахгүй гарах</h2>${row(sn)}</section>` : ''}
     <section class="w sec" id="bagts"><h2>Нэг багцаар бүх кино</h2><p class="sub">QPay-ээр төлмөгц шууд нээгдэнэ. 2 төхөөрөмж дээр зэрэг үзнэ.</p>${packs('vip')}${single}</section>
-    ${promo ? '' : `<section class="dr"><div class="w"><div class="tx"><h2>18+ кино тусдаа</h2><p class="sub">Насанд хүрэгчдийн кино нүүр хуудас, хайлтад гарахгүй. Тусдаа багцтай, насаа баталгаажуулж байж орно.</p><a class="b x18" href="#/18">18+ хэсэгт орох</a></div>
+    ${promo || (REAL && !adults().length) ? '' : `<section class="dr"><div class="w"><div class="tx"><h2>18+ кино тусдаа</h2><p class="sub">Насанд хүрэгчдийн кино нүүр хуудас, хайлтад гарахгүй. Тусдаа багцтай, насаа баталгаажуулж байж орно.</p><a class="b x18" href="#/18">18+ хэсэгт орох</a></div>
       <a class="dw" href="#/18" tabindex="-1" aria-hidden="true"><span class="lt"></span><span class="bx1"><img src="a/door.webp" alt="" loading="lazy"></span><span class="pn"></span></a></div></section>`}`;
   }
 
@@ -256,16 +291,17 @@
   /* ---------- бүх кино ---------- */
   function movies(q) {
     const gs = ['Бүгд', ...GENRES.filter(g => normal().some(m => m.g === g))];
-    return `<section class="w pg"><div class="mvh"><h1>Кино</h1><button class="b s" type="button" data-pickme>${I.dice}Надад сонгож өг</button></div><div class="ft2" role="group" aria-label="Төрөл">${gs.map(g => `<button type="button" data-g="${g}" aria-pressed="${g === (q.g || 'Бүгд')}">${g}</button>`).join('')}</div><div class="srt"><label for="so">Эрэмбэ</label><select class="in" id="so">${[['new', 'Шинэ нь эхэнд'], ['short', 'Богино нь эхэнд'], ['cheap', 'Хямд нь эхэнд']].map(o => `<option value="${o[0]}"${o[0] === (q.s || 'new') ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></div><div id="gx"></div></section>`;
+    return `<section class="w pg"><div class="mvh"><h1>Кино</h1><button class="b s" type="button" data-pickme>${I.dice}Надад сонгож өг</button></div><div class="ft2" role="group" aria-label="Төрөл">${gs.map(g => `<button type="button" data-g="${g}" aria-pressed="${g === (q.g || 'Бүгд')}">${g}</button>`).join('')}</div>
+      <details class="flt"${q.t ? ' open' : ''}><summary>Баатар, түүхээр шүүх</summary>${[['Баатар', HEROES], ['Түүх', STORIES]].map(([h, l]) => `<div class="flr"><span>${h}</span><div class="ft3">${l.filter(t => normal().some(m => tags(m).includes(t))).map(t => `<button type="button" data-tr="${t}" aria-pressed="${t === q.t}">${t}</button>`).join('')}</div></div>`).join('')}</details><div class="srt"><label for="so">Эрэмбэ</label><select class="in" id="so">${[['new', 'Шинэ нь эхэнд'], ...(RTOP ? [['top', 'Их үзсэн нь эхэнд']] : []), ['short', 'Богино нь эхэнд'], ['cheap', 'Хямд нь эхэнд']].map(o => `<option value="${o[0]}"${o[0] === (q.s || 'new') ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></div><div id="gx"></div></section>`;
   }
   function bindMovies(q) {
-    let g = q.g || 'Бүгд', so = q.s || 'new'; const bx = $('#gx'), min = m => { const x = /(?:(\d+) ц )?(\d+) мин/.exec(m.d || ''); return x ? (+x[1] || 0) * 60 + +x[2] : 1e4; };
+    let g = q.g || 'Бүгд', so = q.s || 'new', tg = q.t || ''; const bx = $('#gx'), min = m => { const x = /(?:(\d+) ц )?(\d+) мин/.exec(m.d || ''); return x ? (+x[1] || 0) * 60 + +x[2] : 1e4; };
     const draw = () => {
-      const l = newest().filter(m => g === 'Бүгд' || m.g === g); if (so === 'short') l.sort((a, b) => min(a) - min(b)); if (so === 'cheap') l.sort((a, b) => a.p - b.p || b.id - a.id); const f = l.find(m => m.L) || l[0];
-      if (f) light(f); bx.innerHTML = `<div class="gr">${l.map(m => card(m)).join('')}</div>`;
-      const qs = [g === 'Бүгд' ? '' : 'g=' + encodeURIComponent(g), so === 'new' ? '' : 's=' + so].filter(Boolean).join('&'); history.replaceState(history.state, '', '#/movies' + (qs ? '?' + qs : '')); lastH = location.hash;
+      const l = newest().filter(m => (g === 'Бүгд' || m.g === g) && (!tg || tags(m).includes(tg))); if (so === 'top') l.sort((a, b) => b.v - a.v || b.id - a.id); if (so === 'short') l.sort((a, b) => min(a) - min(b)); if (so === 'cheap') l.sort((a, b) => a.p - b.p || b.id - a.id); const f = l.find(m => m.L) || l[0];
+      if (f) light(f); bx.innerHTML = l.length ? `<div class="gr">${l.map(m => card(m)).join('')}</div>` : `<p class="sub" style="margin-top:34px">Энэ хоёрт зэрэг таарах кино алга. Эднийг үзээрэй.</p><div class="gr">${normal().filter(m => tags(m).includes(tg) || m.g === g).slice(0, 10).map(m => card(m)).join('')}</div>`;
+      const qs = [g === 'Бүгд' ? '' : 'g=' + encodeURIComponent(g), tg ? 't=' + encodeURIComponent(tg) : '', so === 'new' ? '' : 's=' + so].filter(Boolean).join('&'); history.replaceState(history.state, '', '#/movies' + (qs ? '?' + qs : '')); lastH = location.hash;
     };
-    on('[data-g]', 'click', (e, b) => { g = b.dataset.g; $$('[data-g]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); draw(); }); on('#so', 'change', (e, i) => { so = i.value; draw(); }); draw();
+    on('[data-g]', 'click', (e, b) => { g = b.dataset.g; $$('[data-g]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); draw(); }); on('#so', 'change', (e, i) => { so = i.value; draw(); }); on('[data-tr]', 'click', (e, b) => { tg = tg === b.dataset.tr ? '' : b.dataset.tr; $$('[data-tr]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.tr === tg))); draw(); }); draw();
     const ap = $('.ft2 [aria-pressed=true]'); if (ap) ap.parentNode.scrollLeft = ap.offsetLeft - 40;
   }
 
@@ -274,8 +310,8 @@
     openDlg(`<form id="sf" role="search"><label class="sr" for="sq">Кино хайх</label><input class="sq0" id="sq" type="search" placeholder="Ямар кино?" autocomplete="off" spellcheck="false" enterkeyhint="search"></form><div id="sr" aria-live="polite"></div>`, 'sx');
     const q = $('#sq'), bx = $('#sr');
     const draw = () => {
-      const s = q.value.trim().toLowerCase(), l = s ? newest().filter(m => (T(m) + ' ' + m.g).toLowerCase().includes(s)) : TOP.map(film).filter(m => m && !m.off && !m.x).slice(0, 5);
-      bx.innerHTML = l.length ? `${s ? '' : '<p class="soft" style="margin-top:26px">Эхлээд эднийг үзээрэй</p>'}<div class="gr" style="margin-top:${s ? 48 : 34}px">${l.map(m => card(m)).join('')}</div>` : `<p class="sub" style="margin-top:34px">«${esc(q.value)}» нэртэй кино алга. Нэрийнх нь нэг үгээр эсвэл төрлөөр хайгаарай.</p>`;
+      const s = q.value.trim().toLowerCase(), l = s ? newest().filter(m => (T(m) + ' ' + m.g + ' ' + tags(m).join(' ')).toLowerCase().includes(s)) : topTen().slice(0, 5);
+      bx.innerHTML = l.length ? `${s ? '' : '<p class="soft" style="margin-top:26px">Эхлээд эднийг үзээрэй</p>'}<div class="gr" style="margin-top:${s ? 48 : 34}px">${l.map(m => card(m)).join('')}</div>` : `<p class="sub" style="margin-top:34px">«${esc(q.value)}» нэртэй кино алга. Нэрийнх нь нэг үгээр эсвэл төрлөөр хайгаарай.</p><div class="gr" style="margin-top:34px">${topTen().slice(0, 5).map(m => card(m)).join('')}</div>`;
       if (s && l[0]) light(l[0]);
     };
     q.addEventListener('input', draw); on('#sf', 'submit', e => { e.preventDefault(); q.blur(); });
@@ -287,17 +323,18 @@
     const m = film(id);
     if (!m || m.off) return none('Кино олдсонгүй', 'Энэ кино нээгдээгүй эсвэл холбоос буруу байна.', '#/movies', 'Бүх кино');
     if (m.x && !ageOk()) return gate('#/m/' + id);
-    const a = access(m), sim = shown().filter(x => x.id !== m.id && !!x.x === !!m.x).sort((x, y) => (y.g === m.g) - (x.g === m.g) || y.id - x.id).slice(0, 8);
-    const main = a ? `<a class="b" href="#/watch/${m.id}">${I.play}${prog(m) ? 'Үргэлжлүүлэх' : 'Үзэх'}</a>` : `<button class="b${m.x ? ' x18' : ''}" type="button" data-rent="${m.id}">${I.play}Үзэх <span class="n">${money(m.p)}</span></button>`;
-    const mm = `<div class="mt"><span>${esc(m.g)}</span>${m.d ? `<span class="n">${esc(m.d)}</span>` : ''}</div><div class="go">${main}${trail(m)}</div>`;
+    const a = access(m), sim = shown().filter(x => x.id !== m.id && !!x.x === !!m.x && !x.soon).sort((x, y) => near(m, y) - near(m, x) || y.id - x.id).slice(0, 8);
+    const rm = S.get('remind', []).includes(m.id), main = m.soon ? `<button class="b" type="button" data-rem="${m.id}" aria-pressed="${rm}">${rm ? 'Сануулна' : 'Гарахаар нь сануул'}</button>` : a ? `<a class="b" href="#/watch/${m.id}">${I.play}${prog(m) ? 'Үргэлжлүүлэх' : 'Үзэх'}</a>` : `<button class="b${m.x ? ' x18' : ''}" type="button" data-rent="${m.id}">${I.play}Үзэх <span class="n">${money(m.p)}</span></button>`;
+    const mm = `<div class="mt"><span>${esc(m.g)}</span>${m.d ? `<span class="n">${esc(m.d)}</span>` : ''}${m.v ? `<span class="n">${many(m.v)} хүн үзсэн</span>` : ''}</div><div class="go">${main}${trail(m)}</div>`;
     return `<section class="w">${phone.matches ? `<div class="sol">${screen(m, { plain: true })}</div><div class="cfi"><h1>${esc(T(m))}</h1>${mm}</div>` : `<div class="tv" id="tv">${stage(m, 0, mm, 'h1')}</div>`}
-      <div class="inf"><div><p class="big">${esc(m.s || 'QPay-ээр төлмөгц шууд нээгдэнэ. Төлснөөс хойш ' + RENT_H + ' цагийн турш хэдэн ч удаа үзэж болно.')}</p><div class="go"><button class="b s sm" type="button" data-save="${m.id}" data-l="1" aria-pressed="${saved(m.id)}">${saved(m.id) ? I.saved + 'Хадгалсан' : I.save + 'Дараа үзэх'}</button><button class="b s sm" type="button" data-share="${m.id}">${I.share}Хуваалцах</button></div></div>
-      <div class="buy sq">${a ? `<p class="soft">Танд нээлттэй. Дуусахад</p><p class="pr0 h" style="margin-top:4px">${cd(a.until)}</p><a class="b wide" href="#/watch/${m.id}">${I.play}Үзэх</a>` : `<p class="pr0 h n">${money(m.p)}</p><button class="b wide${m.x ? ' x18' : ''}" type="button" data-rent="${m.id}">QPay-ээр төлөөд үзэх</button><a class="b s wide" href="#/${m.x ? '18?b=1' : 'packages'}">${m.x ? '18+ багц харах' : 'VIP багцаар бүгдийг үзэх'}</a>`}
-        <ul><li>Төлснөөс хойш ${RENT_H} цаг, хэдэн ч удаа</li><li>Утас, компьютер, зурагт</li><li>Зогсоосон газраасаа үргэлжилнэ</li></ul>${m.x ? '' : `<button class="gft" type="button" data-gift="${m.id}">${I.gift}<span>Найздаа бэлэглэх<small>Дугаарыг нь бичээд төл, тэр шууд үзнэ</small></span></button>`}</div></div></section>${a ? '' : `<div class="sb" id="sb"><span class="im"><img src="${src(m, 'ps')}" alt="" width="440" height="660"></span><span style="min-width:0"><b>${esc(T(m))}</b><small>${RENT_H} цаг үзнэ</small></span><button class="b sm${m.x ? ' x18' : ''}" type="button" data-rent="${m.id}"><span class="n">${money(m.p)}</span> төлөх</button></div>`}
+      <div class="inf"><div><p class="big">${esc(m.s || (m.soon ? 'Удахгүй гарна. Гармагц нь эндээс үзнэ.' : '') || 'QPay-ээр төлмөгц шууд нээгдэнэ. Төлснөөс хойш ' + RENT_H + ' цагийн турш хэдэн ч удаа үзэж болно.')}</p>${tags(m).length ? `<div class="ft3" style="margin-top:20px">${tags(m).map(t => `<a href="#/movies?t=${encodeURIComponent(t)}">${esc(t)}</a>`).join('')}</div>` : ''}<div class="go"><button class="b s sm" type="button" data-save="${m.id}" data-l="1" aria-pressed="${saved(m.id)}">${saved(m.id) ? I.saved + 'Хадгалсан' : I.save + 'Дараа үзэх'}</button><button class="b s sm" type="button" data-share="${m.id}">${I.share}Хуваалцах</button></div></div>
+      ${m.soon ? `<div class="buy sq"><p class="pr0 h">Удахгүй</p><p style="margin-top:10px">Гармагц танд сайт дээр мэдэгдэнэ. Мэдэгдлээ асаасан бол утсанд ч ирнэ.</p><button class="b wide" type="button" data-rem="${m.id}" aria-pressed="${rm}">${rm ? 'Сануулна' : 'Гарахаар нь сануул'}</button></div></div></section>` : `<div class="buy sq">${a ? `<p class="soft">Танд нээлттэй. Дуусахад</p><p class="pr0 h" style="margin-top:4px">${cd(a.until)}</p><a class="b wide" href="#/watch/${m.id}">${I.play}Үзэх</a>` : `<p class="pr0 h n">${money(m.p)}</p><button class="b wide${m.x ? ' x18' : ''}" type="button" data-rent="${m.id}">QPay-ээр төлөөд үзэх</button><a class="b s wide" href="#/${m.x ? '18?b=1' : 'packages'}">${m.x ? '18+ багц харах' : 'VIP багцаар бүгдийг үзэх'}</a>`}
+        <ul><li>Төлснөөс хойш ${RENT_H} цаг, хэдэн ч удаа</li><li>Утас, компьютер, зурагт</li><li>Зогсоосон газраасаа үргэлжилнэ</li></ul>${m.x ? '' : `<button class="gft" type="button" data-gift="${m.id}">${I.gift}<span>Найздаа бэлэглэх<small>Дугаарыг нь бичээд төл, тэр шууд үзнэ</small></span></button>`}</div></div></section>${a ? '' : `<div class="sb" id="sb"><span class="im"><img src="${src(m, 'ps')}" alt="" width="440" height="660"></span><span style="min-width:0"><b>${esc(T(m))}</b><small>${RENT_H} цаг үзнэ</small></span><button class="b sm${m.x ? ' x18' : ''}" type="button" data-rent="${m.id}"><span class="n">${money(m.p)}</span> төлөх</button></div>`}`}
       <section class="w sec"><h2>Дараа нь үзэх кино</h2>${row(sim)}</section>`;
   }
   function bindMovie(id) {
-    const m = film(id); if (m) light(m); const tv = $('#tv');
+    const m = film(id); if (m) light(m); if (m && !m.x) S.set('looked', [m.id, ...S.get('looked', []).filter(x => x !== m.id)].slice(0, 12)); const tv = $('#tv');
+    on('[data-rem]', 'click', async () => { if (!user()) { toast('Эхлээд нэвтэрнэ үү'); return go('#/login?next=/m/' + id); } const l = S.get('remind', []), h = l.includes(m.id); if (REAL) { const x = await rpc('remind', { _token: tok(), _film: m.id, _on: !h }); if (x.error) return toast(x.error); } S.set('remind', h ? l.filter(x => x !== m.id) : [m.id, ...l]); $$('[data-rem]').forEach(b => { b.setAttribute('aria-pressed', String(!h)); b.textContent = h ? 'Гарахаар нь сануул' : 'Сануулна'; }); toast(h ? 'Сануулахаа болилоо' : 'Гармагц танд мэдэгдэнэ'); });
     if (tv && !reduce) par(tv);
     on('[data-rent]', 'click', (e, b) => startPay({ film: film(b.dataset.rent) })); on('[data-gift]', 'click', () => gift(m)); bindTrailers(); bindGate();
     const sb = $('#sb'), mb = $('.cfi .go'), by = $('.buy'); if (sb && mb) { const v = new Map(), io = new IntersectionObserver(es => { es.forEach(e => v.set(e.target, e.isIntersecting)); sb.classList.toggle('on', !v.get(mb) && !v.get(by) && mb.getBoundingClientRect().top < 0); }, { rootMargin: '-80px 0px -150px 0px' }); [mb, by, $('.ft')].forEach(e => io.observe(e)); obs.push(io); }
@@ -324,7 +361,7 @@
   const FAQ = [
     ['Яаж төлөх вэ?', 'QPay нэхэмжлэх гарна. Банкны аппаараа QR уншуулах эсвэл утсан дээрээ банкаа сонгоод төлнө. Дансаар шилжүүлж бас болно, тэр үед гүйлгээний утгад захиалгын кодоо бичээрэй.'],
     ['Кино хэзээ нээгдэх вэ?', 'QPay-ээр төлбөл хэдхэн секундэд автоматаар нээгдэнэ. Дансаар шилжүүлбэл админ шалгаад нээнэ, нээгдмэгц сайт дээр мэдэгдэл гарна.'],
-    ['Нэвтрэх бүрд SMS код ирэх үү?', 'Үгүй. Эхний удаа SMS кодоор орж 4 оронтой PIN үүсгэнэ. Дараа нь дугаар, PIN хоёроор шууд орно.'],
+    ['Нэвтрэх бүрд SMS код ирэх үү?', REAL ? 'Үгүй. Эхний удаа 4 оронтой PIN зохиож бүртгүүлнэ. Дараа нь дугаар, PIN хоёроор шууд орно. PIN-ээ мартвал л SMS код ирнэ.' : 'Үгүй. Эхний удаа SMS кодоор орж 4 оронтой PIN үүсгэнэ. Дараа нь дугаар, PIN хоёроор шууд орно.'],
     ['Хэдэн төхөөрөмж дээр үзэх вэ?', 'Нэг бүртгэлээр 2 төхөөрөмж дээр зэрэг үзнэ.'],
     ['VIP багцад 18+ кино орох уу?', 'Орохгүй. 18+ кино тусдаа багцтай.'],
     ['Фэйсбүүкээс ороход болохгүй байна', 'Фэйсбүүкийн дотоод хөтөч заримдаа нэвтрэлт, төлбөрийг хаадаг. Баруун дээд булангийн ••• дээр дараад «Browser дээр нээх»-ийг сонгоорой.'],
@@ -356,33 +393,35 @@
         <div class="fd" id="fPin" hidden><label for="pin">PIN код</label><input class="in cde" id="pin" type="password" inputmode="numeric" maxlength="${PIN}" autocomplete="current-password"><p class="nt"><button type="button" class="lk" id="forgot">PIN мартсан, SMS код авах</button></p></div>
         <div class="fd" id="fCode" hidden><label for="cde">SMS-ээр ирсэн 6 оронтой код</label><input class="in cde" id="cde" inputmode="numeric" maxlength="6" autocomplete="one-time-code" spellcheck="false"><p class="nt"><button type="button" class="lk" id="resend" disabled>Код дахин авах</button> <span id="cdw" class="n"></span></p></div>
         <div id="fSet" hidden><div class="fd"><label for="np">Шинэ PIN, ${PIN} оронтой</label><input class="in cde" id="np" type="password" inputmode="numeric" maxlength="${PIN}" autocomplete="new-password"></div><div class="fd"><label for="np2">PIN давтах</label><input class="in cde" id="np2" type="password" inputmode="numeric" maxlength="${PIN}" autocomplete="new-password"></div></div>
-        <p class="er" id="er" aria-live="polite"></p><button class="b wide" type="submit" id="lb">Үргэлжлүүлэх</button><button class="b s wide" type="button" id="skip" hidden style="margin-top:10px">Дараа үүсгэх</button></form>
-      <div id="gw"><div class="or">эсвэл</div><button class="b s wide" type="button" id="gb">Google-ээр нэвтрэх</button></div>${REAL ? '' : '<p class="nt">Демо: SMS явахгүй, дурын 6 оронтой код бичээд орно.</p>'}</div></div></section>`;
+        <p class="er" id="er" aria-live="polite"></p><button class="b wide" type="submit" id="lb">Үргэлжлүүлэх</button><p class="nt" id="haspin" hidden><button type="button" class="lk" id="chg">Дугаар солих</button></p><button class="b s wide" type="button" id="skip" hidden style="margin-top:10px">Дараа үүсгэх</button></form>
+      <div id="gw"><div class="or">эсвэл</div><button class="b s wide" type="button" id="gb"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.9-6.9C35.9 2.4 30.5 0 24 0 14.6 0 6.5 5.4 2.6 13.2l8 6.2C12.4 13.7 17.7 9.500 24 9.500z"/><path fill="#4285F4" d="M47 24.600c0-1.600-.1-3.100-.4-4.600H24v9h12.900c-.6 3-2.200 5.500-4.800 7.200l7.700 6C44.400 38 47 31.900 47 24.600z"/><path fill="#FBBC05" d="M10.500 28.600a14.500 14.500 0 0 1 0-9.200l-8-6.200a24 24 0 0 0 0 21.600z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.500-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z"/></svg>Google-ээр нэвтрэх</button></div>${REAL ? '' : '<p class="nt">Демо: SMS явахгүй, дурын 6 оронтой код бичээд орно.</p>'}</div></div></section>`;
   }
   function bindLogin(q) {
     light(film(CFG.page.login));
     if (user()) { go(q.next ? '#' + q.next : '#/my'); return; }
     const er = $('#er'), users = () => S.get('users', {}); let step = 'ph', ph = '', reset = false;
     const set = st => {
-      step = st; $('#fPin').hidden = st !== 'pin'; $('#fCode').hidden = st !== 'code'; $('#fSet').hidden = st !== 'set'; $('#fPh').hidden = st === 'set'; $('#ph').readOnly = st !== 'ph'; $('#skip').hidden = st !== 'set'; $('#gw').hidden = REAL || st !== 'ph';
-      $('#lb').textContent = { ph: 'Үргэлжлүүлэх', pin: 'Нэвтрэх', code: 'Баталгаажуулах', set: 'PIN хадгалах' }[st];
+      step = st; $('#fPin').hidden = st !== 'pin'; $('#fCode').hidden = st !== 'code'; $('#fSet').hidden = st !== 'set' && st !== 'new'; $('#fPh').hidden = st === 'set'; $('#ph').readOnly = st !== 'ph'; $('#skip').hidden = st !== 'set'; $('#gw').hidden = st !== 'ph' || (REAL && !CFGS.google); $('#haspin').hidden = st !== 'new';
+      $('#lb').textContent = { ph: 'Үргэлжлүүлэх', pin: 'Нэвтрэх', code: 'Баталгаажуулах', set: 'PIN хадгалах', new: 'Бүртгүүлэх' }[st];
       if (st === 'set') { $('#lh').textContent = 'PIN үүсгэх'; $('#lp').textContent = 'Дараагийн удаа SMS хүлээхгүй, дугаар болон PIN-ээр шууд орно.'; }
-      const f = { pin: '#pin', code: '#cde', set: '#np' }[st]; if (f) setTimeout(() => $(f) && $(f).focus(), 40);
+      if (st === 'new') { $('#lh').textContent = 'Бүртгэл үүсгэх'; $('#lp').textContent = 'Энэ дугаар шинэ байна. 4 оронтой PIN зохиогоорой, SMS хүлээхгүй. Дараа нь дугаар, PIN-ээрээ орно.'; } else if (st === 'ph') { $('#lh').textContent = 'Нэвтрэх'; $('#lp').textContent = 'Утасны дугаараа бичнэ. Анх удаа бол PIN зохиогоод бүртгүүлнэ.'; }
+      const f = { pin: '#pin', code: '#cde', set: '#np', new: '#np' }[st]; if (f) setTimeout(() => $(f) && $(f).focus(), 40);
     };
     const cool = () => { const r = $('#resend'), w = $('#cdw'); const u = () => { if (!r.isConnected) return clearInterval(t); const s = Math.ceil((S.get('smsUntil', 0) - Date.now()) / 1000); r.disabled = s > 0; w.textContent = s > 0 ? s + ' секундын дараа' : ''; if (s <= 0) clearInterval(t); }; const t = setInterval(u, 300); timers.push(t); u(); };
-    if (REAL) $('#gw').hidden = true;
+    if (REAL) { set('ph'); on('#chg', 'click', () => set('ph')); }
     const busy = async f => { const b = $('#lb'), h = b.innerHTML; b.disabled = true; b.innerHTML = LD() + 'Түр хүлээнэ үү'; const x = await f(); if (b.isConnected) { b.disabled = false; b.innerHTML = h; } return b.isConnected ? x : null; };
-    const sent = x => { if (!x) return; if (x.error) { er.textContent = x.error; return; } if (x.step === 'pin') return set('pin'); S.set('smsUntil', Date.now() + x.wait * 1000); S.set('smsFor', ph); toast(x.fresh ? ph + ' дугаарт код илгээлээ' : 'Код саяхан явсан. SMS-ээ шалгана уу.'); set('code'); cool(); };
-    const enter = x => { S.set('tok', x.token); take(x.me); };
+    const sent = x => { if (!x) return; if (x.error) { er.textContent = x.error; return; } if (x.step === 'pin' || x.step === 'new') return set(x.step); S.set('smsUntil', Date.now() + x.wait * 1000); S.set('smsFor', ph); toast(x.fresh ? ph + ' дугаарт код илгээлээ' : 'Код саяхан явсан. SMS-ээ шалгана уу.'); set('code'); cool(); };
+    const enter = x => { setTok(x.token); join(x.me); };
     const send = async bad => {
       if (step === 'ph') { ph = $('#ph').value.replace(/\D/g, ''); if (!/^[6-9]\d{7}$/.test(ph)) return bad('8 оронтой утасны дугаар бичнэ үү.', '#ph'); if (S.get('setpin', false)) { reset = true; S.del('setpin'); return sent(await busy(() => rpc('sms', { _phone: ph }))); } return sent(await busy(() => rpc('start', { _phone: ph }))); }
-      if (step === 'pin') { const v = $('#pin').value; if (!/^\d{4}$/.test(v)) return bad('PIN 4 оронтой тоо байна.', '#pin'); const x = await busy(() => rpc('pin', { _phone: ph, _pin: v })); if (!x) return; if (x.error) return bad(x.error, '#pin'); enter(x); return done(user()); }
-      if (step === 'code') { const v = $('#cde').value.replace(/\D/g, ''); if (v.length !== 6) return bad('6 оронтой код бичнэ үү.', '#cde'); const x = await busy(() => rpc('verify', { _phone: ph, _code: v })); if (!x) return; if (x.error) return bad(x.error, '#cde'); enter(x); return !x.me.user.pin || reset ? set('set') : done(user()); }
+      if (step === 'pin') { const v = $('#pin').value; if (!/^\d{4}$/.test(v)) return bad('PIN 4 оронтой тоо байна.', '#pin'); const x = await busy(() => rpc('pin', Object.assign({ _phone: ph, _pin: v }, DEV))); if (!x) return; if (x.error) return bad(x.error, '#pin'); enter(x); return done(user()); }
+      if (step === 'code') { const v = $('#cde').value.replace(/\D/g, ''); if (v.length !== 6) return bad('6 оронтой код бичнэ үү.', '#cde'); const x = await busy(() => rpc('verify', Object.assign({ _phone: ph, _code: v }, DEV))); if (!x) return; if (x.error) return bad(x.error, '#cde'); enter(x); return !x.me.user.pin || reset ? set('set') : done(user()); }
       const v = $('#np').value; if (!/^\d{4}$/.test(v)) return bad('PIN 4 оронтой тоо байна.', '#np'); if (weak(v)) return bad('Амархан таагдах PIN байна (1111, 1234 гэх мэт). Өөрийг сонгоно уу.', '#np'); if (v !== $('#np2').value) return bad('Хоёр PIN таарахгүй байна.', '#np2');
-      const x = await busy(() => rpc('set_pin', { _token: tok(), _pin: v })); if (!x) return; if (x.error) return bad(x.error, '#np'); toast('PIN хадгаллаа'); done(user());
+      if (step === 'new') { const x = await busy(() => rpc('signup', Object.assign({ _phone: ph, _pin: v }, DEV))); if (!x) return; if (x.error) { if (/бүртгэлтэй/.test(x.error)) set('pin'); return bad(x.error, ''); } enter(x); track('CompleteRegistration'); return done(user()); }
+      const x = await busy(() => rpc('set_pin', { _token: tok(), _pin: v })); if (!x) return; if (x.error) return bad(x.error, '#np'); if (x.me) take(x.me); toast('PIN хадгаллаа'); done(user());
     };
     const sms = () => { if (REAL) { er.textContent = ''; return busy(() => rpc('sms', { _phone: ph })).then(sent); } const w = S.get('smsUntil', 0) - Date.now(); if (w > 0) toast('Код саяхан явсан. ' + Math.ceil(w / 1000) + ' секундын дараа дахин авна.'); else { S.set('smsUntil', Date.now() + COOL * 1000); S.set('smsFor', ph); toast(ph + ' дугаарт код илгээлээ'); } set('code'); cool(); };
-    const done = u => { if (!REAL) S.set('user', u); if (u.phone) S.set('lastPhone', u.phone); S.del('smsFor'); toast('Нэвтэрлээ'); if (!REAL) claim(u); const w = S.get('want', null); S.del('want'); if (w) { const f = w[0] !== 'p', x = f ? film(w[1]) : plan(w[1]); if (x && !(w[0] === 'f' && access(x)) && !(w[2] && w[2] === u.phone)) return startPay(f ? { film: x, gift: w[2] } : { plan: x }); } go(q.next ? '#' + q.next : '#/my'); };
+    const done = u => { if (!REAL) S.set('user', u); if (u.phone) S.set('lastPhone', u.phone); S.del('smsFor'); toast('Нэвтэрлээ'); if (FULL) setTimeout(full, 700); if (!REAL) claim(u); const w = S.get('want', null); S.del('want'); if (w) { const f = w[0] !== 'p', x = f ? film(w[1]) : plan(w[1]); if (x && !(w[0] === 'f' && access(x)) && !(w[2] && w[2] === u.phone)) return startPay(f ? { film: x, gift: w[2] } : { plan: x }); } go(q.next ? '#' + q.next : '#/my'); };
     on('#lf', 'submit', e => {
       e.preventDefault(); er.textContent = '';
       const bad = (t, f) => { er.textContent = t; if (f) { $(f).value = f === '#ph' ? $(f).value : ''; $(f).focus(); } };
@@ -392,9 +431,32 @@
       else if (step === 'code') { if ($('#cde').value.replace(/\D/g, '').length !== 6) return bad('6 оронтой код бичнэ үү.', '#cde'); const a = users(); if (!a[ph]) a[ph] = { id: uid(), at: Date.now() }; S.set('users', a); if (!a[ph].pin || reset) set('set'); else done({ phone: ph, id: a[ph].id }); }
       else { const a = $('#np').value; if (!/^\d{4}$/.test(a)) return bad('PIN 4 оронтой тоо байна.', '#np'); if (weak(a)) return bad('Амархан таагдах PIN байна (1111, 1234 гэх мэт). Өөрийг сонгоно уу.', '#np'); if (a !== $('#np2').value) return bad('Хоёр PIN таарахгүй байна.', '#np2'); const u = users(); u[ph].pin = a; S.set('users', u); done({ phone: ph, id: u[ph].id }); }
     });
-    on('#forgot', 'click', () => { reset = true; sms(); }); on('#resend', 'click', sms); on('#skip', 'click', () => done(REAL ? user() : { phone: ph, id: users()[ph].id })); on('#gb', 'click', () => done({ email: 'demo@gmail.com', id: uid() }));
+    on('#forgot', 'click', () => { reset = true; sms(); }); on('#resend', 'click', sms); on('#skip', 'click', () => done(REAL ? user() : { phone: ph, id: users()[ph].id })); on('#gb', 'click', () => REAL ? google(q.next) : done({ email: 'demo@gmail.com', id: uid() }));
     if (S.get('smsUntil', 0) > Date.now() && S.get('smsFor', '') && S.get('smsFor', '') === $('#ph').value) { ph = $('#ph').value; set('code'); cool(); }
   }
+
+  /* Google: хуудас бүтнээрээ Google руу шилжиж, баталгаатай хариутай буцаж ирнэ. Фэйсбүүк дотор Google өөрөө хаадаг */
+  function google(next) {
+    if (inApp()) { const u = location.href.split('#')[0] + '#/login' + (next ? '?next=' + encodeURIComponent(next) : ''); if (/Android/i.test(UA)) return outside(u); return guide('Фэйсбүүк, Мессенжер дотор Google-ээр нэвтрэх боломжгүй. Утасны дугаараараа ороорой, эсвэл сайтаа Safari-д нээнэ үү.'); }
+    const n = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join(''); try { sessionStorage.setItem('mb_g', JSON.stringify([n, next || '', S.get('want', null)])); } catch (e) {} S.set('gn', [n, next || '', S.get('want', null)]);
+    location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: CFGS.google, redirect_uri: location.origin + '/', response_type: 'id_token', scope: 'openid email profile', nonce: n, state: n.slice(0, 12), prompt: 'select_account' });
+  }
+  async function googleBack() {
+    const h = new URLSearchParams(location.hash.slice(1)), id = h.get('id_token'), g = S.get('gn', null) || [], er = h.get('error'); S.del('gn'); if (!id && !er) return false;
+    history.replaceState(null, '', location.pathname + '#/login'); if (er || !g[0] || h.get('state') !== g[0].slice(0, 12)) { toast('Google нэвтрэлт цуцлагдлаа'); return true; }
+    const x = await rpc('google', Object.assign({ _id: id, _nonce: g[0] }, DEV)); if (x.error) { toast(x.error); return true; } setTok(x.token); join(x.me); if (g[2]) S.set('want', g[2]);
+    history.replaceState(null, '', location.pathname + '#/' + (g[1] || '/my').replace(/^\//, '')); toast('Нэвтэрлээ'); const w = S.get('want', null); S.del('want'); if (w) { const f = w[0] !== 'p', y = f ? film(w[1]) : plan(w[1]); if (y && !(w[0] === 'f' && access(y))) setTimeout(() => startPay(f ? { film: y, gift: w[2] } : { plan: y }), 900); } if (FULL) setTimeout(full, 1200); return true;
+  }
+  /* Фэйсбүүкийн хөтчөөс гаргах */
+  const outside = u => { const x = new URL(u); location.href = `intent://${x.host}${x.pathname}${x.search}${x.hash}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(u)};end`; };
+  function guide(t) {
+    const a = /Android/i.test(UA); openDlg(`<div class="gd"><span class="gda" aria-hidden="true">↗</span><h3 id="dlgT">Хөтөч дээр нээгээрэй</h3>${t ? `<p style="margin-top:8px">${t}</p>` : ''}<ol><li>Дэлгэцийн баруун дээд <b>•••</b> дээр дарна</li><li><b>${a ? 'Open in Chrome' : 'Open in external browser'}</b> сонгоно</li></ol><p class="nt">Тэгвэл Google нэвтрэлт, төлбөр, видео гацахгүй.</p><div class="go">${a ? '<button class="b" type="button" id="gdc">Chrome дээр нээх</button>' : '<button class="b" type="button" data-close>Ойлголоо</button>'}<button class="b s" type="button" id="gdl">Холбоос хуулах</button></div></div>`);
+    on('#gdc', 'click', () => outside(location.href)); on('#gdl', 'click', () => copy(location.href, 'Хуулагдлаа. Chrome эсвэл Safari-д буулгаарай'));
+  }
+  /* Meta Pixel: тохиргоонд дугаар нь орсон үед л ажиллана */
+  function track(n, v, id) { const px = REAL && CFGS.pixel; if (!px || /^\/admin/.test(parse().p)) return; if (!window.fbq) { const f = window.fbq = function () { f.callMethod ? f.callMethod.apply(f, arguments) : f.queue.push(arguments); }; f.push = f; f.loaded = true; f.version = '2.0'; f.queue = []; window._fbq = f; const e = document.createElement('script'); e.async = true; e.src = 'https://connect.facebook.net/en_US/fbevents.js'; document.head.append(e); window.fbq('init', String(px)); } window.fbq('track', n, v || {}, id ? { eventID: id } : undefined); }
+  const adIds = () => { const g = k => (document.cookie.split('; ').find(c => c.startsWith(k + '=')) || '').slice(k.length + 1); let c = g('_fbc'); if (!c) { const i = S.get('fbclid', ''); if (i) c = 'fb.1.' + Date.now() + '.' + i; } return { fbp: g('_fbp'), fbc: c, ua: UA }; };
+  if (REAL) { const i = new URLSearchParams(location.search).get('fbclid'); if (i) S.set('fbclid', i); }
 
   /* ---------- захиалга, төлбөр ---------- */
   const orders = () => S.get('orders', []);
@@ -413,12 +475,12 @@
   let buying = false;
   async function buy(o) {
     if (buying) return; buying = true; openDlg(`<div class="wt1">${LD('big')}<h3 id="dlgT">QPay нэхэмжлэх үүсгэж байна</h3></div>`);
-    const x = await rpc('order', { _token: tok(), _kind: o.film ? 'rent' : 'plan', _ref: String(o.film ? o.film.id : o.plan.id), _gift: o.gift || '' }); buying = false; closeDlg();
+    const x = await rpc('order', { _token: tok(), _kind: o.film ? 'rent' : 'plan', _ref: String(o.film ? o.film.id : o.plan.id), _gift: o.gift || '', _t: adIds() }); buying = false; closeDlg();
     if (x.auth) { S.set('want', o.film ? [o.gift ? 'g' : 'f', o.film.id, o.gift] : ['p', o.plan.id]); toast(x.error); return go('#/login?next=' + encodeURIComponent(o.film ? '/m/' + o.film.id : '/packages')); }
-    if (!x.code) return toast(x.error || NET); PAYS[x.code] = x; saveOrder(conv(x)); go('#/pay/' + encodeURIComponent(x.code));
+    if (!x.code) return toast(x.error || NET); PAYS[x.code] = x; saveOrder(conv(x)); track('InitiateCheckout', { value: x.price, currency: 'MNT' }); go('#/pay/' + encodeURIComponent(x.code));
   }
   /* бодит QR: зургийг нь сервер хадгалахгүй, текстээс нь энд зурна */
-  let qrLib = null; const qrLoad = () => qrLib || (qrLib = new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'lib/qr.js?v=11'; e.onload = () => ok(window.qrcode); e.onerror = () => { qrLib = null; no(); }; document.head.append(e); }));
+  let qrLib = null; const qrLoad = () => qrLib || (qrLib = new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'lib/qr.js?v=12'; e.onload = () => ok(window.qrcode); e.onerror = () => { qrLib = null; no(); }; document.head.append(e); }));
   const qrSvg = t => { const q = window.qrcode(0, 'M'); q.addData(t); q.make(); const n = q.getModuleCount(); let d = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`; return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" fill="#0c0c0e" role="img" aria-label="QPay QR код"><path d="${d}"/></svg>`; };
   const safe = u => /^[a-z][a-z0-9+.-]*:/i.test(u || '') && !/^(javascript|data|vbscript|file|blob):/i.test(u);
   const bank = u => `<a href="${esc(u.link)}">${/^https:/.test(u.logo || '') ? `<img src="${esc(u.logo)}" alt="" width="28" height="28" loading="lazy">` : ''}<span>${esc(u.description || u.name)}</span></a>`;
@@ -431,12 +493,14 @@
   }
   function bindPayReal(o) {
     const box = $('#pQ'), t0 = Date.now(); let run = false, lastC = Date.now();
+    const tab = q => { $('#tQ').setAttribute('aria-selected', String(q)); $('#tB').setAttribute('aria-selected', String(!q)); $('#pQ').hidden = !q; $('#pB').hidden = q; }; on('#tQ', 'click', () => tab(true)); on('#tB', 'click', () => tab(false)); on('[data-cp]', 'click', (e, b) => copy(b.dataset.cp, 'Хуулагдлаа'));
+    on('#sent', 'click', async (e, b) => { b.disabled = true; const x = await rpc('bank', { _token: tok(), _code: o.code }); if (x.error) { b.disabled = false; return toast(x.error); } saveOrder(conv(x)); render(); });
     const draw = async () => { if (!box.isConnected) return; box.innerHTML = payQ(o); on('#again', 'click', () => { delete PAYS[o.code]; box.innerHTML = payQ(o); load(); }); on('#chk', 'click', () => check(true)); $$('.bl img').forEach(i => i.addEventListener('error', () => i.remove())); const x = PAYS[o.code]; if (x && x.qr) { try { await qrLoad(); const h = $('#qrx'); if (h) h.innerHTML = qrSvg(x.qr); } catch (e) { const h = $('#qrx'); if (h) h.innerHTML = '<p style="color:#111;font-size:14px">QR зурагдсангүй. Банкаа сонгоно уу.</p>'; } } };
     const load = async () => { const x = await rpc('pay', { _token: tok(), _code: o.code, _check: false }); if (x.auth) return render(); if (x.status === 'paid') { await sync(true); return render(); } PAYS[o.code] = x; draw(); };
     const check = async loud => {
       if (run || !box.isConnected) return; run = true; lastC = Date.now(); const b = $('#chk'), h = b && b.innerHTML; if (loud && b) { b.disabled = true; b.innerHTML = LD() + 'Төлбөр шалгаж байна'; }
       const x = await rpc('pay', { _token: tok(), _code: o.code, _check: true }); run = false; if (!box.isConnected) { if (x.me) take(x.me); return; }
-      if (x.auth) return render(); if (x.me && x.order.status === 'paid') { take(x.me); render(); scrollTo(0, 0); return; }
+      if (x.auth) return render(); if (x.me && x.order.status === 'paid') { take(x.me); track('Purchase', { value: x.order.price, currency: 'MNT', content_name: x.order.title, content_type: 'product' }, x.order.code); render(); scrollTo(0, 0); return; }
       if (loud && b) { b.disabled = false; b.innerHTML = h; $('#cm').textContent = x.error || 'Төлбөр хараахан ороогүй байна. Төлсөн бол хэдэн секундын дараа дахин шалгаарай.'; }
     };
     if (PAYS[o.code]) draw(); else load();
@@ -463,7 +527,7 @@
       ${'Notification' in window && Notification.permission === 'default' && !S.get('pushAsked', false) ? '<div class="one"><p>Шинэ кино ороход мэдэгдэл авах уу?</p><button class="b s sm" type="button" id="py">Авна</button></div>' : ''}</div><div style="width:min(100%,380px)">${screen(m, { plain: true })}</div></section>`;
     const rv = o.status === 'review';
     return `<section class="w pg"><h1>Төлбөр</h1><div class="py"><div class="su"><div>${screen(m, { plain: true })}</div><div><p class="soft">Захиалга <b class="n">${esc(o.code)}</b></p><p style="font-weight:700;font-size:20px;margin-top:4px">${esc(o.title)}</p><p class="pz h n" style="margin-top:8px">${money(o.price)}</p><p class="soft">${o.kind === 'rent' ? RENT_H + ' цаг' : 'Автоматаар сунгахгүй'}</p></div></div>
-      <div class="pn2 sq">${REAL ? `<div id="pQ">${payQ(o)}</div>` : `<div class="tgl" role="tablist" aria-label="Төлөх арга"><button type="button" role="tab" id="tQ" aria-selected="${!rv}">QPay</button><button type="button" role="tab" id="tB" aria-selected="${rv}">Дансаар</button></div>
+      <div class="pn2 sq">${REAL ? `${CFGS.bank && CFGS.bank.acct ? `<div class="tgl" role="tablist" aria-label="Төлөх арга"><button type="button" role="tab" id="tQ" aria-selected="${!rv}">QPay</button><button type="button" role="tab" id="tB" aria-selected="${rv}">Дансаар</button></div>` : ''}<div id="pQ"${rv ? ' hidden' : ''}>${payQ(o)}</div>${CFGS.bank && CFGS.bank.acct ? `<div id="pB"${rv ? '' : ' hidden'}><dl class="kv"><div><dt>Банк</dt><dd>${esc(CFGS.bank.bank)}</dd></div><div><dt>Данс</dt><dd class="n">${esc(CFGS.bank.acct)} <button type="button" class="lk" data-cp="${esc(CFGS.bank.acct)}">Хуулах</button></dd></div><div><dt>Хүлээн авагч</dt><dd>${esc(CFGS.bank.name)}</dd></div><div><dt>Дүн</dt><dd class="n">${money(o.price)}</dd></div><div><dt>Гүйлгээний утга</dt><dd class="n">${esc(o.code)} <button type="button" class="lk" data-cp="${esc(o.code)}">Хуулах</button></dd></div></dl>${rv ? '<p style="margin-top:18px"><span class="sg review">Шалгаж байна</span></p><p style="margin-top:10px">Админ шалгаад нээнэ. Нээгдмэгц энд мэдэгдэл гарна.</p>' : '<button class="b wide" type="button" id="sent" style="margin-top:18px">Шилжүүлсэн</button>'}</div>` : ''}` : `<div class="tgl" role="tablist" aria-label="Төлөх арга"><button type="button" role="tab" id="tQ" aria-selected="${!rv}">QPay</button><button type="button" role="tab" id="tB" aria-selected="${rv}">Дансаар</button></div>
         <div id="pQ"${rv ? ' hidden' : ''}><div class="qr sq">${qr()}</div><p style="text-align:center;margin-top:14px">Банкны аппаараа уншуулна, эсвэл банкаа сонгоно.</p><div class="bk">${BANKS.map(b => `<button type="button">${b}</button>`).join('')}</div><button class="b wide" type="button" id="chk" style="margin-top:16px">Төлбөр шалгах</button><p class="nt" style="text-align:center">Демо QR. «Төлбөр шалгах» дарахад төлсөн болно.</p></div>
         <div id="pB"${rv ? '' : ' hidden'}><dl class="kv"><div><dt>Банк</dt><dd>Хаан банк</dd></div><div><dt>Данс (жишээ)</dt><dd class="n">5000 000 000</dd></div><div><dt>Дүн</dt><dd class="n">${money(o.price)}</dd></div><div><dt>Гүйлгээний утга</dt><dd class="n">${esc(o.code)} <button type="button" class="lk" id="cpy">Хуулах</button></dd></div></dl>
         ${rv ? '<p style="margin-top:18px"><span class="sg review">Шалгаж байна</span></p><p style="margin-top:10px">Админ шалгаад нээнэ. Нээгдмэгц энд мэдэгдэл гарна.</p>' : '<button class="b wide" type="button" id="sent" style="margin-top:18px">Шилжүүлсэн</button>'}</div>`}</div></div></section>`;
@@ -483,26 +547,46 @@
     for (let y = 0; y < 25; y++) for (let x = 0; x < 25; x++) if (!((x < 8 && y < 8) || (x > 16 && y < 8) || (x < 8 && y > 16)) && rnd() > .52) s += `M${x} ${y}h1v1h-1z`;
     return `<svg viewBox="0 0 25 25" shape-rendering="crispEdges" fill="#0c0c0e" role="img" aria-label="Демо QR код"><path d="${s}"/>${f(0, 0)}${f(18, 0)}${f(0, 18)}</svg>`;
   }
+  const pushKey = k => Uint8Array.from(atob((k + '='.repeat((4 - k.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  async function pushReal() {
+    const ios = /iPhone|iPad|iPod/.test(UA), sa = matchMedia('(display-mode: standalone)').matches || navigator.standalone; if (!CFGS.push_pub) return toast('Мэдэгдэл удахгүй ажиллана');
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) { if ($('#pt')) $('#pt').checked = false; return ios && !sa ? openDlg('<h3 id="dlgT">iPhone дээр мэдэгдэл авах</h3><ol class="gdo"><li>Safari-д <b>Хуваалцах</b> товчийг дарна</li><li><b>Add to Home Screen</b> сонгоно</li><li>Дэлгэц дээр гарсан MBTV-г нээгээд мэдэгдлээ асаана</li></ol><div class="go"><button class="b" type="button" data-close>Ойлголоо</button></div>') : toast('Энэ хөтөч мэдэгдэл дэмжихгүй байна'); }
+    const p = await Notification.requestPermission(); if (p !== 'granted') { S.set('push', false); if ($('#pt')) $('#pt').checked = false; return toast('Хөтчийн тохиргооноос мэдэгдлийг зөвшөөрнө үү'); }
+    try { const g = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; const u = (await g.pushManager.getSubscription()) || await g.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKey(CFGS.push_pub) }), j = u.toJSON(); const x = await rpc('push_on', { _token: tok(), _endpoint: j.endpoint, _p256dh: j.keys.p256dh, _auth: j.keys.auth }); if (x.error) throw 0; S.set('push', true); toast('Мэдэгдэл асаалаа'); } catch (e) { S.set('push', false); toast('Мэдэгдэл асааж чадсангүй. Дахин оролдоно уу.'); } if ($('#pt')) $('#pt').checked = S.get('push', false);
+  }
+  async function pushOff() { S.set('push', false); try { const g = await navigator.serviceWorker.getRegistration(), u = g && await g.pushManager.getSubscription(); if (u) { rpc('push_off', { _endpoint: u.endpoint }); await u.unsubscribe(); } } catch (e) {} toast('Мэдэгдэл унтарлаа'); }
   function push() {
+    if (REAL) return pushReal();
     if (!('Notification' in window)) return toast('iPhone дээр сайтаа «Add to Home Screen» хийсний дараа мэдэгдэл ажиллана.');
     Notification.requestPermission().then(p => { S.set('push', p === 'granted'); toast(p === 'granted' ? 'Мэдэгдэл асаалаа' : 'Хөтчийн тохиргооноос мэдэгдлийг зөвшөөрнө үү'); const t = $('#pt'); if (t) t.checked = p === 'granted'; });
   }
 
   /* ---------- үзэх ---------- */
+  const nextOf = m => { const p = S.get('prog', {}); return shown().filter(x => x.id !== m.id && !!x.x === !!m.x && !x.soon).sort((x, y) => !!p[x.id] - !!p[y.id] || !!access(y) - !!access(x) || near(m, y) - near(m, x) || y.id - x.id); };
+  /* кино дуусахад дараагийн киног санал болгоно. Эрхтэй бол 10 секундын дараа өөрөө эхэлнэ */
+  function upNext(m, pl) {
+    const n = nextOf(m)[0]; if (!n || $('.un', pl)) return; const a = access(n), e = document.createElement('div'); e.className = 'un'; let s = 10, t = 0;
+    e.innerHTML = `<span class="im"><img src="${src(n, 'ps')}" alt="" width="440" height="660"></span><div><p>Дараагийн кино</p><b>${esc(T(n))}</b><div class="go"><a class="b sm" href="#/${a ? 'watch' : 'm'}/${n.id}">${I.play}${a ? 'Үзэх <span class="n" id="uns">10</span>' : 'Үзэх <span class="n">' + money(n.p) + '</span>'}</a><button class="b s sm" type="button">Болих</button></div></div>`;
+    pl.append(e); e.querySelector('button').onclick = () => { clearInterval(t); e.remove(); }; if (a) { t = setInterval(() => { s--; const x = $('#uns'); if (!x) return clearInterval(t); x.textContent = s; if (s <= 0) { clearInterval(t); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); go('#/watch/' + n.id); } }, 1000); timers.push(t); }
+  }
   const LOGO = $('.hd .lg').outerHTML;
   function watch(id) {
     const m = film(id), u = user();
     if (!m || m.off) return movie(id); if (m.x && !ageOk()) return gate('#/watch/' + id);
     if (!u) { setTimeout(() => go('#/login?next=/watch/' + id)); return ''; }
     const a = access(m); if (!a) { setTimeout(() => { toast('Эхлээд түрээслэх эсвэл багц авна уу'); go('#/m/' + id); }); return ''; }
-    const wm = esc((u.phone || u.email) + '  ' + u.id), nx = shown().filter(x => x.id !== m.id && !!x.x === !!m.x).sort((x, y) => (y.g === m.g) - (x.g === m.g)).slice(0, 6);
+    const wm = esc((u.phone || u.email) + '  ' + u.id), nx = nextOf(m).slice(0, 6);
+    if (REAL) return `<section class="w wt"><div class="pl sq" id="pl"><span class="bf" id="bf">${LD('big')}</span><div class="lw" aria-hidden="true">${LOGO}</div><span class="wm" aria-hidden="true">${wm}</span><span class="wm k" aria-hidden="true">${wm}</span><button class="ib" type="button" id="fsb" aria-label="Бүтэн дэлгэц">${I.fs}</button></div>
+      <div class="wb"><div><h1 style="font-size:clamp(26px,3vw,44px)">${esc(T(m))}</h1><p class="soft" style="margin-top:8px">Дуусахад ${cd(a.until)}</p></div><div class="go" style="margin:0"><button class="b s sm" type="button" id="hall" aria-pressed="false">${I.bulb}Гэрэл унтраах</button><button class="b s sm" type="button" data-share="${m.id}">${I.share}Хуваалцах</button></div></div>
+      <p class="alt" id="wn"></p></section>
+      <section class="w sec"><h2>Дараа нь юу үзэх вэ</h2>${row(nx)}</section>`;
     return `<section class="w wt"><div class="pl sq" id="pl"><video id="vid" src="v/${m.id < 100 ? m.id + 'w' : 'demo'}.mp4" poster="${src(m, 'p')}" controls playsinline preload="metadata" controlslist="nodownload noplaybackrate nofullscreen" disablepictureinpicture></video><div class="lw" aria-hidden="true">${LOGO}</div><span class="wm" aria-hidden="true">${wm}</span><span class="wm k" aria-hidden="true">${wm}</span><span class="bf" id="bf" hidden>${LD('big')}</span><button class="ib" type="button" id="fsb" aria-label="Бүтэн дэлгэц">${I.fs}</button></div>
       <div class="wb"><div><h1 style="font-size:clamp(26px,3vw,44px)">${esc(T(m))}</h1><p class="soft" style="margin-top:8px">Дуусахад ${cd(a.until)}</p></div><div class="go" style="margin:0"><button class="b s sm" type="button" id="hall" aria-pressed="false">${I.bulb}Гэрэл унтраах</button><button class="b s sm" type="button" data-share="${m.id}">${I.share}Хуваалцах</button></div></div>
       <p class="alt"><a class="lk" href="v/${m.id < 100 ? m.id + 'w' : 'demo'}.mp4" target="_blank" rel="noopener">Видео гарахгүй бол тусдаа цонхонд нээх</a></p><p class="nt" id="wn">${REAL ? '' : 'Демо бичлэг. Бодит сайтад кино хугацаатай, хамгаалалттай холбоосоор тоглоно.'}</p></section>
       <section class="w sec"><h2>Дараа нь юу үзэх вэ</h2>${row(nx)}</section>`;
   }
   function bindWatch(id) {
-    const m = film(id); if (m) light(m, true); bindGate(); const pl = $('#pl'); if (!pl) return; const v = $('#vid'), bf = $('#bf'); v.addEventListener('waiting', () => { bf.hidden = false; }); ['playing', 'canplay', 'pause', 'error'].forEach(k => v.addEventListener(k, () => { bf.hidden = true; }));
+    const m = film(id); if (m) light(m, true); bindGate(); const pl = $('#pl'); if (!pl) return; if (REAL) return watchReal(id, m, pl); const v = $('#vid'), bf = $('#bf'); v.addEventListener('waiting', () => { bf.hidden = false; }); ['playing', 'canplay', 'pause', 'error'].forEach(k => v.addEventListener(k, () => { bf.hidden = true; }));
     const fs = () => {
       const d = document; if (d.fullscreenElement || d.webkitFullscreenElement) return (d.exitFullscreen || d.webkitExitFullscreen).call(d);
       if (pl.classList.contains('fs')) return pl.classList.remove('fs');
@@ -511,14 +595,33 @@
     };
     on('#fsb', 'click', fs); pl.addEventListener('contextmenu', e => e.preventDefault());
     on('#hall', 'click', (e, b) => { const h = root.classList.toggle('hall'); b.setAttribute('aria-pressed', String(h)); b.innerHTML = I.bulb + (h ? 'Гэрэл асаах' : 'Гэрэл унтраах'); });
-    if (REAL) rpc('watch', { _token: tok(), _film: +id }).then(x => { if (!pl.isConnected) return; if (x.auth || /түрээслэх/.test(x.error || '')) { v.pause(); toast(x.error); sync(true); return go(x.auth ? '#/login?next=/watch/' + id : '#/m/' + id); } if (x.video && v.getAttribute('src') !== x.video) { v.src = x.video; const a = $('.alt a'); if (a) a.href = x.video; v.play().catch(() => {}); } else if (!x.error) $('#wn').textContent = 'Энэ киноны бичлэг хараахан ороогүй тул жишээ бичлэг тоглож байна.'; });
     const sv0 = S.get('prog', {})[id];
     v.addEventListener('loadedmetadata', () => { if (v.videoHeight > v.videoWidth) pl.classList.add('po'); if (sv0 && sv0.t > 2 && sv0.t < v.duration - 1) { v.currentTime = sv0.t; toast('Зогсоосон газраас үргэлжиллээ'); } });
     let ls = 0; const keep = f => { if (!v.duration || (!f && Date.now() - ls < 2000)) return; ls = Date.now(); const p = S.get('prog', {}); if (v.ended || v.currentTime > v.duration - .5) delete p[id]; else p[id] = { t: v.currentTime, d: v.duration }; S.set('prog', p); };
-    v.addEventListener('timeupdate', () => keep(false)); v.addEventListener('pause', () => keep(true)); v.addEventListener('ended', () => keep(true));
+    v.addEventListener('timeupdate', () => keep(false)); v.addEventListener('pause', () => keep(true)); v.addEventListener('ended', () => { keep(true); upNext(m, pl); });
     const p = v.play(); if (p) p.catch(() => {});
     keyH = e => { if (dlg.open || /INPUT|TEXTAREA|SELECT|BUTTON|A|VIDEO/.test((e.target || {}).tagName || '')) return; const k = e.key; if (k === ' ' || k === 'k') { e.preventDefault(); if (v.paused) v.play(); else v.pause(); } else if (/^[fF]$/.test(k)) fs(); else if (k === 'ArrowRight') v.currentTime = Math.min(v.duration || 0, v.currentTime + 10); else if (k === 'ArrowLeft') v.currentTime = Math.max(0, v.currentTime - 10); };
     document.addEventListener('keydown', keyH);
+  }
+
+  async function watchReal(id, m, pl) {
+    const fs = () => { const d = document; if (d.fullscreenElement || d.webkitFullscreenElement) return (d.exitFullscreen || d.webkitExitFullscreen).call(d); if (pl.classList.contains('fs')) return pl.classList.remove('fs'); const r = pl.requestFullscreen || pl.webkitRequestFullscreen; if (r) { try { const p = r.call(pl); if (p && p.catch) p.catch(() => pl.classList.add('fs')); } catch (e) { pl.classList.add('fs'); } } else pl.classList.add('fs'); };
+    on('#fsb', 'click', fs); pl.addEventListener('contextmenu', e => e.preventDefault());
+    on('#hall', 'click', (e, b) => { const h = root.classList.toggle('hall'); b.setAttribute('aria-pressed', String(h)); b.innerHTML = I.bulb + (h ? 'Гэрэл асаах' : 'Гэрэл унтраах'); });
+    const x = await rpc('watch', { _token: tok(), _film: +id }); if (!pl.isConnected) return; const wn = $('#wn');
+    if (x.error === 'device') { take(x.me); wn.textContent = 'Нэг төхөөрөмжөө гаргасны дараа кино нээгдэнэ.'; return full(); }
+    if (x.auth || /түрээслэх/.test(x.error || '')) { toast(x.error); sync(true); return go(x.auth ? '#/login?next=/watch/' + id : '#/m/' + id); }
+    if (x.error || !x.video) { $('#bf').remove(); wn.innerHTML = x.error ? esc(x.error) + ' Таны эрх хэвээрээ. <button class="lk" type="button" id="ag2">Дахин ачаалах</button>' : 'Энэ киноны бичлэг хараахан ороогүй байна. Орсны дараа эндээс үзнэ.'; on('#ag2', 'click', render); return; }
+    const f = document.createElement('iframe'); f.src = x.video + (x.video.includes('?') ? '&' : '?') + 'autoplay=true&preload=true'; f.title = T(m); f.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture'; f.allowFullscreen = true; f.id = 'vid'; f.addEventListener('load', () => { const b = $('#bf'); if (b) b.remove(); }); pl.prepend(f);
+    wn.innerHTML = `<a class="lk" href="${esc(x.video)}" target="_blank" rel="noopener">Видео гарахгүй бол тусдаа цонхонд нээх</a>` + (inApp() ? ' <button class="lk" type="button" id="ob" style="margin-left:14px">Хөтөч дээр нээх</button>' : ''); on('#ob', 'click', () => guide());
+    /* player.js: үзсэн газрыг санаж, дараагийн удаа тэндээс үргэлжлүүлнэ */
+    const og = new URL(x.video).origin, say = o => { try { f.contentWindow.postMessage(JSON.stringify(Object.assign({ context: 'player.js', version: '0.0.12' }, o)), og); } catch (e) {} }; let ls = 0, st = false, lp = 0, cur = null; const sv = S.get('prog', {})[id];
+    const send = () => { if (!cur) return; lp = Date.now(); fetch(API.url + '/rest/v1/rpc/mbtv_prog', { method: 'POST', keepalive: true, headers: { apikey: API.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ _token: tok(), _film: +id, _t: Math.round(cur.seconds), _d: Math.ceil(cur.duration) }) }).catch(() => {}); };
+    const msg = e => { if (e.origin !== og || e.source !== f.contentWindow) return; let d = e.data; try { if (typeof d === 'string') d = JSON.parse(d); } catch (x) { return; } if (!d || d.context !== 'player.js') return;
+      if (d.event === 'ready') { say({ method: 'addEventListener', value: 'timeupdate', listener: 't' }); say({ method: 'addEventListener', value: 'ended', listener: 'e' }); }
+      const p = S.get('prog', {}); if (d.event === 'ended') { delete p[id]; S.set('prog', p); upNext(m, pl); }
+      if (d.event === 'timeupdate' && d.value && d.value.duration) { if (!st) { st = true; if (sv && sv.t > 20 && sv.t < d.value.duration - 60 && d.value.seconds < 10) { say({ method: 'setCurrentTime', value: sv.t }); toast('Зогсоосон газраас үргэлжиллээ'); return; } } if (Date.now() - ls < 4000) return; ls = Date.now(); if (d.value.seconds > d.value.duration - 45) delete p[id]; else p[id] = { t: d.value.seconds, d: d.value.duration }; S.set('prog', p); cur = d.value; if (Date.now() - lp > 6e4 || !lp) send(); } };
+    addEventListener('message', msg); addEventListener('pagehide', send); obs.push({ disconnect: () => { removeEventListener('message', msg); removeEventListener('pagehide', send); send(); } });
   }
 
   /* ---------- миний ---------- */
@@ -531,24 +634,24 @@
     if (p.adult > n) a.push(li(th(film(31)), '18+ багц', dt(p.adult) + ' хүртэл', cd(p.adult), '#/18'));
     Object.keys(r).forEach(k => { const m = film(k); if (m && r[k] > n) a.push(li(th(m), esc(T(m)), prog(m) ? prog(m) + '% үзсэн' : 'Түрээс', cd(r[k]), '#/watch/' + m.id)); });
     const mine = orders().filter(o => o.uid === u.id), sv = S.get('save', []).map(film).filter(m => m && !m.off && (!m.x || ageOk()));
-    return `<section class="w pg"><div class="sh"><h1>Миний</h1><p style="font-weight:680"><span class="n">${esc(u.phone || u.email)}</span>, <span class="soft n">ID ${esc(u.id)}</span> <button class="lk" type="button" id="out" style="margin-left:12px">Гарах</button></p></div>
+    return `<section class="w pg"><div class="sh"><h1>Миний</h1><p style="font-weight:680"><span class="n">${esc(u.phone || u.email)}</span>, <span class="soft n">ID ${esc(u.id)}</span>${REAL && u.admin ? ' <a class="b sm" href="#/admin" style="margin-left:12px">Админ</a>' : ''} <button class="lk" type="button" id="out" style="margin-left:12px">Гарах</button></p></div>
       <div class="two" style="margin-top:44px"><div><h2>Нээлттэй</h2>${a.length ? `<ul class="ls">${a.join('')}</ul>` : `<p class="sub">Одоогоор юу ч нээгээгүй байна.</p><div class="go"><a class="b" href="#/movies">Кино сонгох</a><a class="b vip" href="#/packages">VIP болох</a></div>`}
         ${mine.length ? `<h2 style="margin-top:56px">Захиалга</h2><ul class="ls">${mine.slice(0, 12).map(o => li(th(artOf(o)), esc(o.title), `<span class="n">${esc(o.code)}, ${dt(o.at, true)}, ${money(o.price)}</span>`, `<span class="sg ${o.status}">${ST[o.status]}</span>`, o.status === 'pending' || o.status === 'review' ? '#/pay/' + encodeURIComponent(o.code) : '')).join('')}</ul>` : ''}</div>
-      <div><h2>Тохиргоо</h2><div style="margin-top:14px"><label class="st-row"><span><b>Шинэ киноны мэдэгдэл</b><small>Кино ороход утсанд ирнэ</small></span><input type="checkbox" class="sw" id="pt"${S.get('push', false) ? ' checked' : ''}></label><div class="st-row"><span><b>Төхөөрөмж</b><small>Нэг бүртгэлээр 2 төхөөрөмж</small></span><b class="n">${REAL ? S.get('dev', 1) : 1} / 2</b></div><div class="st-row"><span><b>Гэрэлтэй, харанхуй горим</b><small>Энэ төхөөрөмж дээр санана</small></span><button class="b s sm" type="button" data-theme>Солих</button></div><div class="st-row"><span><b>PIN солих</b><small>SMS кодоор баталгаажуулна</small></span><button class="lk" type="button" id="cp">Солих</button></div></div></div></div></section>
+      <div><h2>Тохиргоо</h2><div style="margin-top:14px"><label class="st-row"><span><b>Шинэ киноны мэдэгдэл</b><small>Кино ороход утсанд ирнэ</small></span><input type="checkbox" class="sw" id="pt"${S.get('push', false) ? ' checked' : ''}></label><div class="st-row"><span><b>Төхөөрөмж</b><small>Нэг бүртгэлээр 2 төхөөрөмж</small></span><b class="n">${REAL ? S.get('dev', 1) : 1} / ${CFGS.devices || 2}</b></div><div class="st-row"><span><b>Гэрэлтэй, харанхуй горим</b><small>Энэ төхөөрөмж дээр санана</small></span><button class="b s sm" type="button" data-theme>Солих</button></div><div class="st-row"><span><b>PIN солих</b><small>SMS кодоор баталгаажуулна</small></span><button class="lk" type="button" id="cp">Солих</button></div>${REAL && !u.admin ? '<div class="st-row"><span><b>Бүртгэл устгах</b><small>Дугаар, эрх, төхөөрөмж бүгд устна</small></span><button class="lk" type="button" id="dacc">Устгах</button></div>' : ''}</div></div></div></section>
       ${sv.length ? `<section class="w sec"><h2>Дараа үзэх</h2>${row(sv)}</section>` : ''}`;
   }
-  function bindMy() { light(film(CFG.page.my)); on('#out', 'click', () => { if (REAL) { rpc('logout', { _token: tok() }); leave(); } S.del('user'); toast('Гарлаа'); go('#/'); }); on('#pt', 'change', (e, t) => { if (t.checked) push(); else S.set('push', false); }); on('#cp', 'click', () => { if (REAL) { S.set('lastPhone', user().phone); S.set('setpin', true); rpc('logout', { _token: tok() }); leave(); return go('#/login?next=/my'); } const u = user(), us = S.get('users', {}); if (!u.phone) return toast('Google-ээр нэвтэрсэн бүртгэлд PIN хэрэггүй'); if (us[u.phone]) { delete us[u.phone].pin; S.set('users', us); } S.set('lastPhone', u.phone); S.del('user'); go('#/login?next=/my'); }); }
+  function bindMy() { light(film(CFG.page.my)); on('#out', 'click', () => { if (REAL) { rpc('logout', { _token: tok() }); leave(); } S.del('user'); toast('Гарлаа'); go('#/'); }); on('#pt', 'change', (e, t) => { if (t.checked) push(); else if (REAL) pushOff(); else S.set('push', false); }); on('#dacc', 'click', () => { openDlg('<h3 id="dlgT">Бүртгэлээ устгах уу?</h3><p style="margin-top:10px">Нээлттэй байгаа кино, багцын эрх хамт устна. Буцаах боломжгүй.</p><div class="go"><button class="b" type="button" id="dy">Устгах</button><button class="b s" type="button" data-close>Болих</button></div>'); on('#dy', 'click', async (e, b) => { b.disabled = true; const x = await rpc('delete', { _token: tok() }); closeDlg(); if (x.error) return toast(x.error); leave(); S.del('lastPhone'); toast('Бүртгэл устлаа'); go('#/'); }); }); on('#cp', 'click', () => { if (REAL && !user().phone) return toast('Google-ээр нэвтэрсэн бүртгэлд PIN хэрэггүй'); if (REAL) { S.set('lastPhone', user().phone); S.set('setpin', true); rpc('logout', { _token: tok() }); leave(); return go('#/login?next=/my'); } const u = user(), us = S.get('users', {}); if (!u.phone) return toast('Google-ээр нэвтэрсэн бүртгэлд PIN хэрэггүй'); if (us[u.phone]) { delete us[u.phone].pin; S.set('users', us); } S.set('lastPhone', u.phone); S.del('user'); go('#/login?next=/my'); }); }
 
   /* ---------- эзний оруулсан кино: энэ хөтчийн санд (бодит сайтад серверт) ---------- */
   const DB = () => new Promise((ok, no) => { const r = indexedDB.open('ktv', 1); r.onupgradeneeded = () => r.result.createObjectStore('films', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
   const tx = async (mode, fn) => { const d = await DB(); return new Promise((ok, no) => { const t = d.transaction('films', mode), q = fn(t.objectStore('films')); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); }); };
   const hang = (id, b) => { Object.values(URLS[id] || {}).forEach(u => URL.revokeObjectURL(u)); URLS[id] = {}; Object.keys(b).forEach(k => { if (b[k]) URLS[id][k] = URL.createObjectURL(b[k]); }); };
-  async function loadOwn() { try { const l = await tx('readonly', o => o.getAll()); l.forEach(r => hang(r.id, r.b)); FILMS = window.KTV_FILMS.concat(l.map(r => r.m.v === 2 ? r.m : Object.assign({}, r.m, { L: 0 }))); } catch (e) { /* хувийн горимд сан байхгүй */ } }
+  async function loadOwn() { if (REAL) return; try { const l = await tx('readonly', o => o.getAll()); l.forEach(r => hang(r.id, r.b)); FILMS = window.KTV_FILMS.concat(l.map(r => r.m.v === 2 ? r.m : Object.assign({}, r.m, { L: 0 }))); } catch (e) { /* хувийн горимд сан байхгүй */ } }
 
   /* ---------- админ: кино нэмэх ---------- */
   const DR = 999999; let wk = null, que = [], draft = null, busy = false;
   function work(file, step) {
-    if (!wk) wk = new Worker('lib/cut.worker.js?v=10');
+    if (!wk) wk = new Worker('lib/cut.worker.js?v=12');
     return new Promise((ok, no) => { wk.onmessage = e => { const d = e.data; if (d.done) ok(d.done); else if (d.err) { wk.terminate(); wk = null; no(new Error(d.err)); } else step(d.p, d.t); }; wk.onerror = () => { wk = null; no(new Error('worker')); }; wk.postMessage({ file }); });
   }
   const addPage = () => `<div id="ad0"><label class="dz" id="dz">${I.add}<b>Постероо энд тавь</b><span>Эсвэл дарж сонгоно. Хэд хэдийг зэрэг сонгож болно.</span><input type="file" id="fi" accept="image/*" multiple class="sr"></label><p class="nt">Дүрийг таслах, өнгө сонгох, 3D болгох ажлыг сайт өөрөө хийнэ. Төлбөр, кредит шаардахгүй.</p></div><div id="ad1"></div>`;
@@ -587,7 +690,7 @@
       <div style="margin-top:22px"><label class="st-row"><span><b>Дүр хүрээнээс гарах</b><small>${d.L0 ? 'Толгой нь хүрээнээс дээш гарч 3D харагдана' : 'Энэ постер дээр толгойнууд захад тулж тайрагдсан тул хавтгай, цэвэрхэн гарна'}</small></span><input type="checkbox" class="sw" id="al"${m.L ? ' checked' : ''}${d.L0 ? '' : ' disabled'}></label>
       <label class="st-row"><span><b>Нүүр хуудасны дээр гаргах</b><small>Том дэлгэцэнд ээлжилж харагдана</small></span><input type="checkbox" class="sw" id="ah"${m.hero ? ' checked' : ''}></label>
       <label class="st-row"><span><b>18+ кино</b><small>Нүүр хуудас, хайлтад гарахгүй</small></span><input type="checkbox" class="sw" id="ax"${m.x ? ' checked' : ''}></label></div>
-      <p class="er" id="ae" aria-live="polite"></p><div class="go" style="margin-top:6px"><button class="b" type="button" id="aok">Нийтлэх</button><button class="b s" type="button" id="ano">Болих</button></div><p class="nt" id="qn"></p></div></div>
+      ${REAL ? `<div class="f2"><div class="fd"><label for="av">Bunny Video ID</label><input class="in n" id="av" maxlength="200" placeholder="xxxxxxxx-xxxx-..." autocomplete="off" spellcheck="false" value="${esc(m.video || '')}"></div><div class="fd"><label for="ad">Үргэлжлэх хугацаа</label><input class="in" id="ad" maxlength="20" placeholder="1 ц 24 мин" value="${esc(m.d)}"></div></div><div class="fd"><span class="lb" id="tl">Баатар, түүх</span><div class="ft3" role="group" aria-labelledby="tl">${[...HEROES, ...STORIES].map(t => `<button type="button" data-tg="${t}" aria-pressed="${tags(m).includes(t)}">${t}</button>`).join('')}</div></div><label class="st-row"><span><b>Удахгүй гарах</b><small>Video ID-г нь дараа оруулна. «Удахгүй» хэсэгт гарч, хүссэн хүнд гармагц нь мэдэгдэнэ</small></span><input type="checkbox" class="sw" id="aw"${m.soon ? ' checked' : ''}></label><p class="nt">Video ID хоосон, «Удахгүй» унтраалттай бол кино нуугдсан хэвээр хадгалагдана.</p>` : ''}<p class="er" id="ae" aria-live="polite"></p><div class="go" style="margin-top:6px"><button class="b" type="button" id="aok">Нийтлэх</button><button class="b s" type="button" id="ano">Болих</button></div><p class="nt" id="qn"></p></div></div>
       ${phone.matches ? '' : '<h3 style="margin-top:56px">Нүүр хуудсанд ингэж харагдана</h3><div class="tv" id="pvs" style="--sh:400px;margin-top:64px"></div>'}`;
     view(); left2();
     const t = () => { const h = $('#pvs h2'); if (h) h.textContent = m.n || 'Киноны нэр'; };
@@ -595,10 +698,12 @@
     on('[data-c]', 'click', (e, b) => { const c = d.col[+b.dataset.c]; m.room = c.room; m.lit = c.lit; $$('[data-c]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); view(); });
     on('#al', 'change', (e, i) => { m.L = i.checked ? d.L0 : 0; view(); });
     on('#ah', 'change', (e, i) => { m.hero = i.checked ? 1 : 0; }); on('#ax', 'change', (e, i) => { m.x = i.checked ? 1 : 0; if (m.x) { m.g = '18+'; m.hero = 0; $('#ah').checked = false; } else m.g = $('#ag').value; });
+    on('#av', 'input', (e, i) => { m.video = i.value.trim(); }); on('#ad', 'input', (e, i) => { m.d = i.value.trim(); }); on('#aw', 'change', (e, i) => { m.soon = i.checked ? 1 : 0; }); on('[data-tg]', 'click', (e, b) => { const t = b.dataset.tg, h = tags(m).includes(t); m.tg = h ? tags(m).filter(x => x !== t) : [...tags(m), t]; b.setAttribute('aria-pressed', String(!h)); });
     const off = () => { FILMS = FILMS.filter(x => x.id !== DR); draft = null; if (que.length) next(); else { $('#ad1').innerHTML = ''; $('#ad0').hidden = false; } };
     on('#ano', 'click', off);
     on('#aok', 'click', async (e, b) => {
       if (!m.n) { $('#ae').textContent = 'Киноны нэрээ бичнэ үү.'; $('#an').focus(); return; }
+      if (REAL) return pubReal(d, m, b);
       b.disabled = true; const id = Math.max(1000, ...FILMS.filter(x => x.id !== DR).map(x => x.id)) + 1, fm = Object.assign({}, m, { id }); delete fm.off;
       try { await tx('readwrite', o => o.put({ id, m: fm, b: d.b })); } catch (x) { b.disabled = false; $('#ae').textContent = 'Энэ хөтөч зураг хадгалахыг зөвшөөрсөнгүй. Энгийн (нууц биш) цонхонд оролдоорой.'; return; }
       hang(id, d.b); FILMS = FILMS.filter(x => x.id !== DR).concat(fm); draft = null; toast('«' + fm.n + '» нийтлэгдлээ');
@@ -630,17 +735,81 @@
     on('#mt', 'change', (e, i) => { setOver(o => { o.maint = i.checked; }); toast(i.checked ? 'Засварын горим асаалаа' : 'Сайт нээлттэй боллоо'); });
     on('#wp', 'click', () => { openDlg('<h3 id="dlgT">Демо цэвэрлэх үү?</h3><p style="margin-top:10px">Захиалга, хэрэглэгч, өөрчлөлт бүгд арилна. Буцаах боломжгүй.</p><div class="go"><button class="b" type="button" id="wy">Цэвэрлэх</button><button class="b s" type="button" data-close>Болих</button></div>'); on('#wy', 'click', () => { ['user', 'users', 'orders', 'rent', 'plans', 'over', 'prog', 'notices', 'age', 'promoSeen', 'smsUntil', 'smsFor', 'lastPhone', 'push', 'pushAsked', 'iab', 'save', 'want', 'gifts'].forEach(S.del); tx('readwrite', o => o.clear()).catch(() => {}); FILMS = window.KTV_FILMS; closeDlg(); toast('Цэвэрлэлээ'); go('#/'); }); });
   }
+  /* ---------- жинхэнэ админ ---------- */
+  const act = async (a, p) => { const x = await rpc('admin', { _token: tok(), _a: a, _p: p || {} }); if (x.error) toast(x.error); return x; };
+  const ask = (h, p, y, fn) => { openDlg(`<h3 id="dlgT">${h}</h3>${p ? `<p style="margin-top:10px">${p}</p>` : ''}<div class="go"><button class="b" type="button" id="yy">${y}</button><button class="b s" type="button" data-close>Болих</button></div>`); on('#yy', 'click', async (e, b) => { b.disabled = true; await fn(); closeDlg(); }); };
+  const AT = [['home', 'Орлого'], ['orders', 'Захиалга'], ['films', 'Кинонууд'], ['add', 'Кино нэмэх'], ['plans', 'Багц'], ['users', 'Хэрэглэгч'], ['notes', 'Мэдэгдэл'], ['set', 'Тохиргоо']];
+  const adm = q => { const t = q.t || 'home'; return `<section class="w pg"><h1>Админ</h1><div class="ad"><nav aria-label="Админ цэс">${AT.map(x => `<a href="#/admin?t=${x[0]}"${x[0] === t ? ' aria-current="page"' : ''}>${x[1]}</a>`).join('')}</nav><div style="min-width:0" id="adb">${t === 'add' ? addPage() : `<div class="qw">${LD('big')}</div>`}</div></div></section>`; };
+  const pages = (n, pg) => { const k = Math.max(1, Math.ceil(n / 30)); return k > 1 ? `<div class="go" style="align-items:center"><button class="b s sm" type="button" data-go="${pg - 1}"${pg < 2 ? ' disabled' : ''}>Өмнөх</button><span class="n">${pg} / ${k}</span><button class="b s sm" type="button" data-go="${pg + 1}"${pg >= k ? ' disabled' : ''}>Дараах</button></div>` : ''; };
+  const VIA = { qpay: 'QPay', manual: 'Гараар', grant: 'Үнэгүй эрх' };
+  function bindAdm(q) {
+    light(film(CFG.page.admin)); const t = q.t || 'home', bx = $('#adb'), put = h => { if (bx.isConnected) bx.innerHTML = h; return bx.isConnected; }; if (t === 'add') return bindAdd();
+    const qs = o => '#/admin?' + Object.entries(Object.assign({ t }, o)).filter(x => x[1]).map(x => x[0] + '=' + encodeURIComponent(x[1])).join('&');
+    const flow = { home: async () => {
+      const x = await act('home'); if (x.error) return; const by = {}; x.days.forEach(d => { by[d.day] = d; }); const key = i => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ulaanbaatar' }).format(new Date(Date.now() - i * 864e5)), L = Array.from({ length: 30 }, (_, i) => by[key(i)] || { day: key(i), n: 0, sum: 0, plan: 0 }), sum = a => a.reduce((s, d) => s + d.sum, 0), mx = Math.max(1, ...L.map(d => d.sum)), mo = key(0).slice(0, 7);
+      put(`<div class="kp">${[['Өнөөдөр', money(L[0].sum)], ['Өчигдөр', money(L[1].sum)], ['7 хоног', money(sum(L.slice(0, 7)))], ['Энэ сар', money(sum(x.days.filter(d => d.day.startsWith(mo))))], ['Хэрэглэгч', x.users + (x.today_users ? ` (+${x.today_users})` : '')], ['Идэвхтэй багц', x.vip], ['Дансаар шалгах', x.review], ['Өнөөдрийн SMS', x.sms]].map(k => `<div><span>${k[0]}</span><b class="n">${k[1]}</b></div>`).join('')}</div>
+        ${x.novideo ? `<p class="nt" style="margin-bottom:22px">${x.novideo} кинонд бичлэг алга. <a class="lk" href="#/admin?t=films">Кинонууд</a> хэсгээс Video ID-г нь оруулна.</p>` : ''}<h2>Өдөр бүрийн орлого</h2><ul class="dy">${L.map(d => `<li><span class="n">${d.day.slice(5).replace('-', '.')}</span><i style="--w:${(d.sum / mx * 100).toFixed(1)}%"></i><b class="n">${money(d.sum)}</b><small class="n">${d.n ? d.n + ' төлбөр' : ''}</small></li>`).join('')}</ul>
+        ${x.top.length ? `<h2 style="margin-top:44px">30 хоногт хамгийн их зарагдсан</h2><ul class="ls">${x.top.map(o => `<li style="grid-template-columns:minmax(0,1fr) auto"><b>${esc(o.title)}</b><div class="r n">${o.n} удаа, ${money(o.sum)}</div></li>`).join('')}</ul>` : ''}`);
+    }, orders: async () => {
+      const pg = Math.max(1, +q.p || 1), x = await act('orders', { q: q.q || '', status: q.s || '', page: pg }); if (x.error) return;
+      if (!put(`<form class="ff" id="of"><input class="in" id="oq" placeholder="Код, утас, имэйл, кино, дүн" value="${esc(q.q || '')}" autocomplete="off"><select class="in" id="os" aria-label="Төлөв">${[['', 'Бүгд'], ['pending', 'Төлөөгүй'], ['review', 'Дансаар шалгах'], ['paid', 'Төлсөн'], ['cancel', 'Цуцалсан'], ['grant', 'Үнэгүй эрх']].map(o => `<option value="${o[0]}"${o[0] === (q.s || '') ? ' selected' : ''}>${o[1]}</option>`).join('')}</select><button class="b sm">Хайх</button></form><p class="nt">Нийт ${x.total} захиалга</p>
+        <div class="tw"><table class="tl"><thead><tr><th>Код</th><th>Хэрэглэгч</th><th>Захиалга</th><th>Дүн</th><th>Огноо</th><th>Төлөв</th><th></th></tr></thead><tbody>${x.rows.map(o => `<tr><td class="n"><b>${esc(o.code)}</b></td><td class="n">${esc(o.who)}</td><td>${esc(o.title)}</td><td class="n">${money(o.price)}</td><td class="n">${dt(o.paidAt || o.at, true)}</td><td><span class="sg ${o.status}">${ST[o.status]}</span>${o.via ? `<br><small class="soft">${VIA[o.via] || o.via}</small>` : ''}</td><td>${o.status !== 'paid' ? `<button class="b sm" type="button" data-ok="${esc(o.code)}">Батлах</button>${o.status !== 'cancel' ? `<button class="b s sm" type="button" data-no="${esc(o.code)}">Цуцлах</button>` : ''}` : ''}</td></tr>`).join('') || '<tr><td colspan="7">Захиалга алга.</td></tr>'}</tbody></table></div>${pages(x.total, pg)}`)) return;
+      const f = e => { if (e) e.preventDefault(); go(qs({ q: $('#oq').value.trim(), s: $('#os').value })); }; on('#of', 'submit', f); on('#os', 'change', () => f()); on('[data-go]', 'click', (e, b) => go(qs({ q: q.q, s: q.s, p: b.dataset.go })));
+      on('[data-ok]', 'click', (e, b) => ask(b.dataset.ok + ' захиалгыг батлах уу?', 'Эхлээд QPay-ээс шалгана. Төлөгдөөгүй бол гараар баталсан гэж бүртгээд эрхийг нээнэ.', 'Батлах', async () => { const r = await act('approve', { code: b.dataset.ok }); if (!r.error) { toast(r.via === 'qpay' ? 'QPay-ээр төлсөн байсан, эрх нээгдлээ' : 'Гараар баталлаа, эрх нээгдлээ'); flow.orders(); } }));
+      on('[data-no]', 'click', async (e, b) => { b.disabled = true; const r = await act('cancel', { codes: [b.dataset.no] }); if (!r.error) flow.orders(); });
+    }, films: async () => {
+      const x = await act('films'); if (x.error) return; const im = {}; FILMS.forEach(m => { im[m.id] = m; });
+      if (!put(`<div class="go" style="margin:0 0 20px"><a class="b" href="#/admin?t=add">${I.add}Кино нэмэх</a></div><input class="in" id="fq" placeholder="Нэрээр хайх" autocomplete="off"><div class="tw" style="margin-top:14px"><table class="tl"><thead><tr><th></th><th>Кино</th><th>Үнэ, ₮</th><th>Bunny Video ID</th><th>Баатар, түүх</th><th>Үзсэн, авсан</th><th>Нүүрт</th><th>18+</th><th>Удахгүй</th><th>Харагдах</th></tr></thead><tbody>${x.rows.map(m => `<tr data-n="${esc(m.n.toLowerCase())}"><td><span class="im" style="display:block">${im[m.id] ? th(im[m.id]) : ''}</span></td><td><input class="in" value="${esc(m.n)}" data-u="name" data-id="${m.id}" aria-label="Нэр" style="min-width:210px"></td><td><input class="in n" type="number" min="100" step="100" value="${m.p}" data-u="price" data-id="${m.id}" aria-label="Үнэ"></td><td><input class="in n" value="${esc(m.video || '')}" data-u="video" data-id="${m.id}" aria-label="Video ID" placeholder="Бичлэг алга" style="min-width:190px;font-size:13px"></td><td><input class="in" value="${esc((m.tags || []).join('; '))}" data-u="tags" data-id="${m.id}" aria-label="Баатар, түүх" placeholder="Мафи; Өшөө авалт" style="min-width:200px;font-size:14px"></td><td class="n">${m.seen}, ${m.sold}${m.wait ? `<br><small class="soft">${m.wait} хүн хүлээж байна</small>` : ''}</td>${[['hero', im[m.id] && im[m.id].hero, m.x], ['adult', m.x], ['soon', m.soon], ['off', !m.off]].map(([k, v, d]) => `<td><input type="checkbox" class="sw" data-u="${k}" data-id="${m.id}"${v ? ' checked' : ''}${d ? ' disabled' : ''} aria-label="${{ hero: 'Нүүрт гаргах', adult: '18+', soon: 'Удахгүй', off: 'Харагдах' }[k]}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>`)) return;
+      on('#fq', 'input', (e, i) => { const v = i.value.trim().toLowerCase(); $$('tr[data-n]').forEach(r => { r.hidden = !!v && !r.dataset.n.includes(v); }); });
+      on('[data-u]', 'change', async (e, i) => { const k = i.dataset.u, v = k === 'off' ? !i.checked : i.type === 'checkbox' ? i.checked : k === 'price' ? Math.round(+i.value || 0) : k === 'tags' ? i.value.split(';').map(t => t.trim()).filter(Boolean) : i.value.trim(); i.disabled = true; const r = await act('film', { id: +i.dataset.id, [k]: v }); i.disabled = false; if (r.error) { if (i.type === 'checkbox') i.checked = !i.checked; return; } toast('Хадгаллаа'); catAt = 0; cat(); });
+    }, plans: async () => {
+      put(`<div class="tw"><table class="tl" style="min-width:0"><thead><tr><th>Багц</th><th>Хоног</th><th>Үнэ, ₮</th></tr></thead><tbody>${plans().map(p => `<tr><td><b>${pname(p)}</b></td><td class="n">${p.days}</td><td><input class="in n" type="number" min="100" step="100" value="${p.price}" data-pp="${p.id}" aria-label="${pname(p)} үнэ"></td></tr>`).join('')}</tbody></table></div>`);
+      on('[data-pp]', 'change', async (e, i) => { const r = await act('plan', { id: i.dataset.pp, price: Math.round(+i.value || 0) }); if (!r.error) { toast('Хадгаллаа'); catAt = 0; cat(); } });
+    }, users: async () => {
+      const pg = Math.max(1, +q.p || 1), x = await act('users', { q: q.q || '', f: q.s || '', page: pg }); if (x.error) return;
+      if (!put(`<form class="ff" id="of"><input class="in" id="oq" placeholder="Утас, имэйл, нэр, ID" value="${esc(q.q || '')}" autocomplete="off"><select class="in" id="os" aria-label="Шүүх">${[['', 'Бүгд'], ['vip', 'Багцтай'], ['blocked', 'Хаасан']].map(o => `<option value="${o[0]}"${o[0] === (q.s || '') ? ' selected' : ''}>${o[1]}</option>`).join('')}</select><button class="b sm">Хайх</button></form><p class="nt">Нийт ${x.total} хэрэглэгч</p>
+        <ul class="ls">${x.rows.map((u, i) => `<li style="grid-template-columns:minmax(0,1fr) auto"><div><b class="n">${esc(u.phone || u.email)}${u.admin ? ' (админ)' : ''}${u.blocked ? ' (хаасан)' : ''}</b><small class="n">${u.name ? esc(u.name) + ', ' : ''}ID ${esc(u.id)}, ${dt(u.at)}, ${u.dev} төхөөрөмж, нийт ${money(u.spent)}</small>${u.access.map(a => `<small class="n" style="display:block">${esc(a.name)}, ${dt(a.until, true)} хүртэл <button class="lk" type="button" data-rv="${i}" data-k="${a.kind}" data-ref="${esc(a.ref)}">Хаах</button></small>`).join('')}</div><div class="r"><button class="b s sm" type="button" data-us="${i}">Удирдах</button></div></li>`).join('') || '<li><b>Хэрэглэгч алга.</b></li>'}</ul>${pages(x.total, pg)}`)) return;
+      const f = e => { if (e) e.preventDefault(); go(qs({ q: $('#oq').value.trim(), s: $('#os').value })); }; on('#of', 'submit', f); on('#os', 'change', () => f()); on('[data-go]', 'click', (e, b) => go(qs({ q: q.q, s: q.s, p: b.dataset.go })));
+      on('[data-rv]', 'click', (e, b) => ask('Энэ эрхийг хаах уу?', '', 'Хаах', async () => { const r = await act('revoke', { uid: x.rows[b.dataset.rv].uid, kind: b.dataset.k, ref: b.dataset.ref }); if (!r.error) { toast('Эрх хаагдлаа'); flow.users(); } }));
+      on('[data-us]', 'click', (e, b) => { const u = x.rows[b.dataset.us]; openDlg(`<h3 id="dlgT" class="n">${esc(u.phone || u.email)}</h3><div class="fd"><label for="ga">Эрх олгох</label><select class="in" id="ga"><optgroup label="Багц">${plans().map(p => `<option value="p:${p.id}">${pname(p)}</option>`).join('')}</optgroup><optgroup label="Өөр хугацаа"><option value="d:vip">VIP, хоногоор</option><option value="d:adult">18+, хоногоор</option></optgroup><optgroup label="Нэг кино, ${RENT_H} цаг">${FILMS.filter(m => m.id !== DR).map(m => `<option value="f:${m.id}">${esc(T(m))}</option>`).join('')}</optgroup></select></div><div class="fd" id="gdw" hidden><label for="gdn">Хоног</label><input class="in n" id="gdn" type="number" min="1" max="3650" value="30"></div><div class="fd"><label for="gn2">Тэмдэглэл</label><input class="in" id="gn2" maxlength="120" placeholder="Заавал биш"></div><div class="go"><button class="b" type="button" id="gg">Олгох</button></div><div class="go" style="margin-top:22px"><button class="b s sm" type="button" id="ud">Төхөөрөмж цэвэрлэх</button><button class="b s sm" type="button" id="ub">${u.blocked ? 'Нээх' : 'Бүртгэл хаах'}</button></div>`);
+        on('#ga', 'change', (e, i) => { $('#gdw').hidden = !i.value.startsWith('d:'); }); on('#gg', 'click', async (e, g) => { const [k, v] = $('#ga').value.split(':'), p = { uid: u.uid, note: $('#gn2').value.trim() }; if (k === 'p') p.plan = v; else if (k === 'f') p.film = v; else { p.kind = v; p.days = Math.round(+$('#gdn').value || 0); } g.disabled = true; const r = await act('grant', p); g.disabled = false; if (!r.error) { closeDlg(); toast('Эрх олголоо'); flow.users(); } });
+        on('#ud', 'click', async () => { const r = await act('devices', { uid: u.uid }); if (!r.error) { closeDlg(); toast('Бүх төхөөрөмжөөс гаргалаа'); flow.users(); } }); on('#ub', 'click', async () => { const r = await act('block', { uid: u.uid, on: !u.blocked }); if (!r.error) { closeDlg(); toast(u.blocked ? 'Нээлээ' : 'Хаалаа'); flow.users(); } }); });
+    }, notes: async () => {
+      const x = await act('notes'); if (x.error) return; if (!put(`<p class="sub" style="margin-top:0">Мэдэгдэл авдаг төхөөрөмж: <b class="n">${x.subs}</b>. Шинэ кино нийтлэхэд өөрөө явна (18+ кино явахгүй).</p><form id="nf" style="max-width:640px"><div class="fd"><label for="nt1">Гарчиг</label><input class="in" id="nt1" maxlength="120"></div><div class="fd"><label for="nt2">Текст</label><textarea class="in" id="nt2" maxlength="500"></textarea></div><div class="fd"><label for="nt3">Дарахад нээгдэх хуудас</label><select class="in" id="nt3"><option value="/#/packages">Багц</option><option value="/#/movies">Бүх кино</option><option value="/">Нүүр</option></select></div><button class="b" type="submit">Бүгдэд илгээх</button></form>${x.rows.length ? `<h2 style="margin-top:44px">Илгээсэн</h2><ul class="ls">${x.rows.map(n => `<li style="grid-template-columns:minmax(0,1fr) auto"><div><b>${esc(n.title)}</b><small>${esc(n.body)}</small></div><div class="r n">${dt(n.at, true)}<br><small>${n.sent == null ? 'илгээж байна' : n.sent + ' төхөөрөмж'}</small></div></li>`).join('')}</ul>` : ''}`)) return;
+      on('#nf', 'submit', e => { e.preventDefault(); const p = { title: $('#nt1').value.trim(), body: $('#nt2').value.trim(), url: $('#nt3').value }; if (!p.title) return toast('Гарчгаа бичнэ үү'); ask(`${x.subs} төхөөрөмжид илгээх үү?`, esc(p.title), 'Илгээх', async () => { const r = await act('notify', p); if (!r.error) { toast('Илгээлээ'); setTimeout(flow.notes, 2500); } }); });
+    }, set: async () => {
+      const x = await act('set'); if (x.error) return; const b = x.bank || {};
+      if (!put(`<div style="max-width:680px"><label class="st-row"><span><b>Засварын горим</b><small>Асаахад зочид «Түр засвартай» хуудас харна. Админ сайтаа хэвийн харна.</small></span><input type="checkbox" class="sw" id="s1"${x.maint ? ' checked' : ''}></label>
+        <form id="s2"><h2 style="margin-top:34px">Дансаар төлөх</h2><p class="nt">Хоосон бол зөвхөн QPay гарна.</p><div class="f2"><div class="fd"><label for="b1">Банк</label><input class="in" id="b1" value="${esc(b.bank || '')}"></div><div class="fd"><label for="b2">Дансны дугаар</label><input class="in n" id="b2" value="${esc(b.acct || '')}" inputmode="numeric"></div></div><div class="fd"><label for="b3">Хүлээн авагч</label><input class="in" id="b3" value="${esc(b.name || '')}"></div><button class="b s sm" type="submit">Хадгалах</button></form>
+        <form id="s3"><h2 style="margin-top:34px">Фэйсбүүк</h2><div class="fd"><label for="f1">Чат эсвэл хуудасны холбоос</label><input class="in" id="f1" value="${esc(x.fb || '')}" placeholder="https://m.me/..."></div><div class="fd"><label for="f2">Meta Pixel ID</label><input class="in n" id="f2" value="${esc(x.pixel || '')}" inputmode="numeric" placeholder="Заавал биш"></div><button class="b s sm" type="submit">Хадгалах</button></form></div>`)) return;
+      const save = async (k, v) => { const r = await act('setting', { k, v }); if (!r.error) { catAt = 0; cat(); } return !r.error; };
+      on('#s1', 'change', async (e, i) => { if (await save('maint', i.checked)) toast(i.checked ? 'Засварын горим асаалаа' : 'Сайт нээлттэй боллоо'); });
+      on('#s2', 'submit', async e => { e.preventDefault(); const a = $('#b2').value.replace(/\s/g, ''); if (await save('bank', a ? { bank: $('#b1').value.trim(), acct: a, name: $('#b3').value.trim() } : null)) toast('Хадгаллаа'); });
+      on('#s3', 'submit', async e => { e.preventDefault(); const f = $('#f1').value.trim(), px = $('#f2').value.replace(/\D/g, ''); if (f && !/^https:\/\/(www\.|m\.)?(facebook\.com|m\.me|fb\.com|messenger\.com)\//.test(f)) return toast('Фэйсбүүкийн холбоос оруулна уу'); if (await save('fb', f || null) && await save('pixel', px || null)) toast('Хадгаллаа'); });
+    } };
+    (flow[t] || flow.home)();
+  }
+  /* бэлэн болсон постерыг сервер рүү илгээж, киног нийтэлнэ */
+  async function pubReal(d, m, b) {
+    const er = $('#ae'); er.textContent = ''; if (!(m.p >= 100)) { er.textContent = 'Үнэ 100₮-өөс багагүй байна.'; return; } if (m.video && !/^[0-9a-f-]{36}$|^https:\/\//i.test(m.video)) { er.textContent = 'Video ID буруу байна. Bunny-гаас хуулж тавина.'; $('#av').focus(); return; }
+    const h = b.innerHTML; b.disabled = true; b.innerHTML = LD() + 'Илгээж байна'; const key = [...crypto.getRandomValues(new Uint8Array(6))].map(x => x.toString(16).padStart(2, '0')).join(''); let base = '';
+    const bad = t => { b.disabled = false; b.innerHTML = h; er.textContent = t; };
+    for (const k of Object.keys(d.b)) { if (!d.b[k]) continue; try { const x = await (await fetch(API.url + '/functions/v1/mbtv?a=up&n=' + key + k + '.webp', { method: 'POST', headers: { 'x-token': tok(), 'content-type': 'image/webp' }, body: d.b[k] })).json(); if (!x.url) return bad(x.error || NET); base = x.url.slice(0, -(k.length + 5)); } catch (e) { return bad(NET); } }
+    const { room, lit, L, e, bt, top, px, ar, v } = m, x = await rpc('admin', { _token: tok(), _a: 'film', _p: { name: m.n, price: m.p, adult: !!m.x, off: !m.video && !m.soon, soon: !!m.soon && !m.video, tags: tags(m), hero: !!m.hero, genre: m.g, dur: m.d || '', descr: m.s || '', video: m.video || '', meta: { room, lit, L, e, bt, top, px, ar, v, img: base, og: base + 'p.webp' } } }); if (x.error) return bad(x.error);
+    FILMS = FILMS.filter(y => y.id !== DR); draft = null; toast('«' + m.n + '» ' + (m.video ? 'нийтлэгдлээ' : 'хадгалагдлаа. Video ID оруулахад харагдана')); catAt = 0; await cat(); if (que.length) next(); else go('#/admin?t=films');
+  }
+  const LEGAL = window.KTV_LEGAL || {}, legal = k => `<section class="w pg"><h1>${LEGAL[k][0]}</h1><div class="lg2">${LEGAL[k][1].map(x => `<h2>${x[0]}</h2><p>${x[1]}</p>`).join('')}</div></section>`;
   const none = (h, p, l, t) => `<section class="w pg"><h1>${h}</h1><p class="sub">${p}</p><div class="go"><a class="b" href="${l}">${t}</a></div></section>`;
   const maint = () => `<section class="w pg"><h1>Түр засвартай</h1><p class="sub">Удахгүй нээгдэнэ. Таны түрээсийн хугацаа энэ үед хасагдахгүй.</p><p class="nt"><a class="lk" href="#/admin?t=set">Админ (демо)</a></p></section>`;
 
   /* ---------- нийтлэг товч ---------- */
   document.addEventListener('click', e => {
     const s = e.target.closest('[data-save]'), h = e.target.closest('[data-share]');
-    if (s) { const id = +s.dataset.save, l = S.get('save', []), has = l.includes(id); S.set('save', has ? l.filter(x => x !== id) : [id, ...l]); s.setAttribute('aria-pressed', String(!has)); if (s.dataset.l) s.innerHTML = has ? I.save + 'Дараа үзэх' : I.saved + 'Хадгалсан'; else { s.classList.toggle('on', !has); s.innerHTML = has ? I.save : I.saved; } toast(has ? 'Жагсаалтаас хаслаа' : '«Дараа үзэх»-д нэмлээ'); }
-    if (h) { const m = film(h.dataset.share), url = location.href.split('#')[0] + '#/m/' + m.id; if (navigator.share && phone.matches) navigator.share({ title: T(m) + ', MBTV', url }).catch(() => {}); else copy(url, 'Холбоос хуулагдлаа'); }
+    if (s) { const id = +s.dataset.save, l = S.get('save', []), has = l.includes(id); S.set('save', has ? l.filter(x => x !== id) : [id, ...l]); if (REAL && tok()) rpc('save', { _token: tok(), _film: id, _on: !has }); s.setAttribute('aria-pressed', String(!has)); if (s.dataset.l) s.innerHTML = has ? I.save + 'Дараа үзэх' : I.saved + 'Хадгалсан'; else { s.classList.toggle('on', !has); s.innerHTML = has ? I.save : I.saved; } toast(has ? 'Жагсаалтаас хаслаа' : '«Дараа үзэх»-д нэмлээ'); }
+    if (h) { const m = film(h.dataset.share), url = location.origin + location.pathname + (m.x || m.img || m.own ? '#/m/' + m.id : 'k/' + m.id + '.html'); if (navigator.share && phone.matches) navigator.share({ title: T(m) + ', MBTV', url }).catch(() => {}); else copy(url, 'Холбоос хуулагдлаа'); }
     const th = e.target.closest('[data-theme]'); if (th) setTheme(th); if (e.target.closest('[data-pickme]')) pickMe();
     if (e.target.closest('[data-search]')) { e.preventDefault(); search(); }
-    if (e.target.closest('[data-msg]')) toast('Бодит сайтад танай Фэйсбүүк хуудасны чат нээгдэнэ');
+    if (e.target.closest('[data-msg]')) { if (REAL && CFGS.fb) window.open(CFGS.fb, '_blank', 'noopener'); else toast(REAL ? 'Фэйсбүүк хуудас удахгүй холбогдоно' : 'Бодит сайтад танай Фэйсбүүк хуудасны чат нээгдэнэ'); }
   });
 
   /* ---------- dialog ---------- */
@@ -659,11 +828,12 @@
   const notes = () => {
     let h = ''; const n = user() ? S.get('notices', []) : [];
     if (n.length) h += `<div class="w"><div class="nb sq" role="status"><p><b>Эрх нээгдлээ.</b> ${n.map(esc).join('; ')}</p><button class="ib" type="button" id="nx" aria-label="Мэдэгдэл хаах">${I.x}</button></div></div>`;
+    if (REAL && user() && S.get('gw', 0)) h += `<div class="w"><div class="nb sq" role="status"><p><b>Танд бэлэг ирсэн байна.</b> Дугаараа SMS кодоор нэг удаа баталгаажуулаад авна.</p><button class="b sm" type="button" id="gwb">Авах</button></div></div>`;
     if (inApp() && !S.get('iab', false)) h += `<div class="w"><div class="nb sq" role="note"><div><b>Фэйсбүүк дотор нээгдсэн байна</b><p>Төлбөр, нэвтрэлт гацвал баруун дээд булангийн ••• дээр дараад «Browser дээр нээх»-ийг сонгоорой.</p><button class="lk" type="button" id="ic">Холбоос хуулах</button></div><button class="ib" type="button" id="ix" aria-label="Хаах">${I.x}</button></div></div>`;
     return h;
   };
   const parse = () => { const [p, s] = (location.hash.replace(/^#/, '') || '/').split('?'), q = {}; (s || '').split('&').forEach(x => { if (x) { const i = x.indexOf('='); q[decodeURIComponent(i < 0 ? x : x.slice(0, i))] = decodeURIComponent(i < 0 ? '' : x.slice(i + 1)); } }); return { p, q }; };
-  let wasPhone = phone.matches, timers = [], obs = [], keyH = null, last = null, lastH = null, posK = 0, posN = 0, hot = null; const pos = {};
+  let lastPv = null, wasPhone = phone.matches, timers = [], obs = [], keyH = null, last = null, lastH = null, posK = 0, posN = 0, hot = null; const pos = {};
   try { history.scrollRestoration = 'manual'; } catch (e) {}
   document.addEventListener('click', e => { const a = e.target.closest('a[href^="#/m/"]'); hot = a ? $('.pb', a) || (a.closest('.st') || null) : null; }, true);
   /* дарсан постер (эсвэл баннер) шинэ хуудасны том дэлгэц болж томорно */
@@ -681,7 +851,7 @@
     closeDlg(); root.classList.remove('hall');
     const { p, q } = parse(), app = $('#app'); let x, h, bind = () => {}, k = '', t = 'MBTV';
     lastH = location.hash; document.body.style.overflow = '';
-    if (over().maint && p !== '/admin') { h = maint(); bind = () => light(film(CFG.page.admin)); }
+    if ((over().maint || (REAL && CFGS.maint && !(user() || {}).admin && p !== '/login')) && p !== '/admin') { h = maint(); bind = () => light(film(CFG.page.admin)); }
     else if (p === '/' || p === '/promo') { h = home(p === '/promo'); bind = bindHome; k = 'home'; t = 'MBTV, онлайн кино'; }
     else if (p === '/movies') { h = movies(q); bind = () => bindMovies(q); k = 'movies'; t = 'Кино, MBTV'; }
     else if ((x = p.match(/^\/m\/(\d+)$/))) { h = movie(+x[1]); bind = () => bindMovie(+x[1]); k = 'movies'; const m = film(x[1]); t = (m ? T(m) : 'Кино') + ', MBTV'; }
@@ -691,15 +861,17 @@
     else if (p === '/login') { h = login(); bind = () => bindLogin(q); k = 'my'; t = 'Нэвтрэх, MBTV'; if (!q.next || !/^\/(m|18|packages)/.test(q.next)) S.del('want'); }
     else if (p === '/my') { h = my(); bind = bindMy; k = 'my'; t = 'Миний, MBTV'; }
     else if ((x = p.match(/^\/pay\/(.+)$/))) { const c = decodeURIComponent(x[1]); h = pay(c); bind = () => bindPay(c); k = 'my'; t = 'Төлбөр, MBTV'; }
+    else if (LEGAL[p.slice(1)]) { h = legal(p.slice(1)); bind = () => light(film(CFG.page.help)); t = LEGAL[p.slice(1)][0] + ', MBTV'; }
     else if (p === '/help') { h = help(); bind = () => light(film(CFG.page.help)); t = 'Тусламж, MBTV'; }
-    else if (p === '/admin' && REAL) { h = none('Админ хэсэг', 'Жинхэнэ горимын админ удахгүй орно.', '#/', 'Нүүр хуудас'); bind = () => light(film(CFG.page.admin)); t = 'Админ, MBTV'; }
+    else if (p === '/admin' && REAL) { const u = user(); if (!u) { setTimeout(() => go('#/login?next=/admin')); h = ''; } else if (!u.admin) h = none('Админ хэсэг', 'Энэ бүртгэлд админы эрх байхгүй.', '#/', 'Нүүр хуудас'); else { h = adm(q); bind = () => bindAdm(q); } t = 'Админ, MBTV'; }
     else if (p === '/admin') { h = admin(q); bind = () => bindAdmin(q); t = 'Админ, MBTV'; }
     else h = none('Хуудас олдсонгүй', 'Холбоос буруу эсвэл хуучирсан байна.', '#/', 'Нүүр хуудас');
+    if (REAL && p !== lastPv) { lastPv = p; track('PageView'); }
     document.title = t; head(); app.innerHTML = (/^\/(admin|watch)/.test(p) ? '' : notes()) + h;
     if (!curL) light(film(CFG.page.help));
     $('.ft').classList.toggle('nm', !!app.querySelector('.dr'));
-    $('#h18').hidden = p === '/promo'; bind();
-    on('#nx', 'click', (e, b) => { if (REAL && tok()) rpc('seen', { _token: tok() }); S.set('notices', []); b.closest('.w').remove(); }); on('#ix', 'click', (e, b) => { S.set('iab', true); b.closest('.w').remove(); }); on('#ic', 'click', () => copy(location.href, 'Хуулагдлаа. Chrome эсвэл Safari-д буулгаарай'));
+    $('#h18').hidden = p === '/promo' || (REAL && !adults().length); bind();
+    on('#nx', 'click', (e, b) => { if (REAL && tok()) rpc('seen', { _token: tok() }); S.set('notices', []); b.closest('.w').remove(); }); on('#ix', 'click', (e, b) => { S.set('iab', true); b.closest('.w').remove(); }); on('#ic', 'click', () => copy(location.href, 'Хуулагдлаа. Chrome эсвэл Safari-д буулгаарай')); on('#gwb', 'click', () => { S.set('lastPhone', user().phone); S.set('setpin', true); rpc('logout', { _token: tok() }); leave(); go('#/login?next=/my'); });
     $$('[data-r]').forEach(a => { if (a.dataset.r === k) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     if (p !== last && !q.b) scrollTo(0, back ? pos[posK] || 0 : 0); if (last !== null && p !== last) app.focus({ preventScroll: true }); last = p;
     timers.push(setInterval(() => $$('[data-until]').forEach(e => { e.textContent = left(+e.dataset.until - Date.now()); }), 1000));
@@ -707,7 +879,16 @@
   }
   addEventListener('hashchange', nav);
   addEventListener('storage', e => { if (e.key && e.key.startsWith(PFX) && !/^\/(watch|login|admin)/.test(parse().p)) render(); });
-  if (REAL) { root.classList.add('real'); const fp = $('.ft p'); if (fp) { if (API.on) fp.remove(); else fp.innerHTML = 'Туршилтын горим: төлбөр жинхэнээр орно. <a href="?real=0" class="lk">Демо руу буцах</a>'; } addEventListener('focus', () => sync()); document.addEventListener('visibilitychange', () => { if (!document.hidden && !/^\/pay\//.test(parse().p)) sync(); }); setTimeout(() => sync(true), 400); }
+  if (REAL) { root.classList.add('real'); setTimeout(boot, 0); const fp = $('.ft p'); if (fp) { if (API.on) fp.remove(); else fp.innerHTML = 'Туршилтын горим: төлбөр жинхэнээр орно. <a href="?real=0" class="lk">Демо руу буцах</a>'; } addEventListener('focus', () => sync()); document.addEventListener('visibilitychange', () => { if (!document.hidden && !/^\/pay\//.test(parse().p)) sync(); }); setTimeout(() => sync(true), 400); }
+  /* шинэ хувилбар гарсан бол хуучин таб өөрөө шинэчлэгдэнэ (iPhone таб хоногоор нээлттэй байдаг) */
+  let stale = false, hid = 0; const VER = (document.querySelector('script[src*="app.js"]') || { src: '' }).src.split('v=')[1] || '';
+  const fresh = async () => { if (!REAL || stale) return stale; try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(), n = (t.match(/app\.js\?v=(\d+)/) || [])[1]; if (n && VER && n !== VER) stale = true; } catch (e) {} return stale; };
+  async function boot() {
+    document.addEventListener('visibilitychange', async () => { if (document.hidden) { hid = Date.now(); return; } const away = Date.now() - hid; cat(); if (await fresh() && away > 6e4 && !/^\/(watch|pay)/.test(parse().p) && !dlg.open) location.reload(); });
+    setInterval(fresh, 6e5); addEventListener('hashchange', () => { if (stale && !/^\/(watch|pay)/.test(parse().p)) location.reload(); });
+    cat(); if (inApp() && !/^\/(pay|admin)/.test(parse().p)) { let c = ''; try { c = sessionStorage.getItem('mb_gd'); sessionStorage.setItem('mb_gd', '1'); } catch (e) {} if (!c) setTimeout(() => { if (!dlg.open && !/^\/(pay|login|watch)/.test(parse().p)) guide(); }, 5200); }
+  }
+  let catAt = 0; async function cat() { if (Date.now() - catAt < 3e4) return; catAt = Date.now(); const c = await rpc('catalog', { _rev: REV }); if (c.error || c.same || !c.films) return; S.set('cat', c); applyCat(c); if (!dlg.open && !/^\/(watch|login|pay|admin)/.test(parse().p)) render(); else { head(); const g = $('#gw'), h = $('#ph'); if (g && h && !h.readOnly) g.hidden = !CFGS.google; } }
   const sc = () => $('.hd').classList.toggle('on', scrollY > 12); addEventListener('scroll', sc, { passive: true }); sc();
   addEventListener('keydown', e => { if (e.key === '/' && !dlg.open && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { e.preventDefault(); search(); } });
 
@@ -715,7 +896,8 @@
   /* ---------- эхлэл: зурагт асаж, ачаалал дуусмагц дотогш нь орно ---------- */
   const pw = $('#pw'); let seen = false; try { seen = sessionStorage.getItem('ktv_on') === '1'; sessionStorage.setItem('ktv_on', '1'); } catch (e) {}
   $$('.th').forEach(e => e.setAttribute('aria-label', TH === 'light' ? 'Харанхуй горим' : 'Гэрэлтэй горим')); root.dataset.t = TH;
-  if (seen || reduce) { pw.remove(); loadOwn().then(render, render); }
+  const first = async () => { if (REAL && /(^#|&)(id_token|error)=/.test(location.hash)) await googleBack(); render(); };
+  if (seen || reduce) { pw.remove(); loadOwn().then(first, first); }
   else {
     const t0 = performance.now(), bar = $('.pw-b i', pw); let done = 0, all = 3, ok = false, out = false; root.classList.add('wait');
     const step = () => { done++; bar.style.transform = `scaleX(${Math.max(.04, Math.min(1, done / all))})`; };
@@ -726,7 +908,7 @@
       setTimeout(() => { root.classList.remove('wait'); const c = $('.cf .pb[data-o="0"]'); if (c) c.classList.add('pp'); }, 330); an.finished.catch(() => {}).finally(() => pw.remove()); setTimeout(() => pw.remove(), 1500);
     };
     const imgs = () => { const l = $$('.st.on img,.cf .pb[data-v] img,.sol img').slice(0, 9); l.forEach(i => { i.loading = 'eager'; }); all += l.length; step(); return Promise.all(l.map(i => (i.decode ? i.decode() : Promise.resolve()).catch(() => {}).then(step))); };
-    const ready = Promise.all([loadOwn().then(render, render).then(imgs), (document.fonts ? document.fonts.ready : Promise.resolve()).then(step)]).then(step);
+    const ready = Promise.all([loadOwn().then(first, first).then(imgs), (document.fonts ? document.fonts.ready : Promise.resolve()).then(step)]).then(step);
     Promise.race([ready, new Promise(r => setTimeout(r, 4200))]).then(() => { ok = true; setTimeout(open, Math.max(220, 1750 - (performance.now() - t0))); });
     pw.addEventListener('click', () => { ok = !!$('#app').firstChild; open(); });
   }
