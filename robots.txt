@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://mbtv.mn/sitemap.xml

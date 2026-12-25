@@ -809,7 +809,7 @@
   }
   const LEGAL = window.KTV_LEGAL || {}, legal = k => `<section class="w pg"><h1>${LEGAL[k][0]}</h1><div class="lg2">${LEGAL[k][1].map(x => `<h2>${x[0]}</h2><p>${x[1].replace('48 цаг', rh() + ' цаг').replace('2 хүртэл төхөөрөмж', (CFGS.devices || 2) + ' хүртэл төхөөрөмж')}</p>`).join('')}</div></section>`;
   const none = (h, p, l, t) => `<section class="w pg"><h1>${h}</h1><p class="sub">${p}</p><div class="go"><a class="b" href="${l}">${t}</a></div></section>`;
-  const maint = () => `<section class="w pg"><h1>Түр засвартай</h1><p class="sub">Удахгүй нээгдэнэ. Таны түрээсийн хугацаа энэ үед хасагдахгүй.</p><p class="nt"><a class="lk" href="#/admin?t=set">Админ (демо)</a></p></section>`;
+  const maint = () => `<section class="w pg"><h1>Түр засвартай</h1><p class="sub">Удахгүй нээгдэнэ. Таны түрээсийн хугацаа энэ үед хасагдахгүй.</p>${REAL ? '' : '<p class="nt"><a class="lk" href="#/admin?t=set">Админ (демо)</a></p>'}</section>`;
 
   /* ---------- нийтлэг товч ---------- */
   document.addEventListener('click', e => {

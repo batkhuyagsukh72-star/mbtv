@@ -18,7 +18,7 @@ jobs:
       - run: node tools/share.mjs
       - name: Нийтлэх
         run: |
-          git add -A k
+          git add -A k sitemap.xml
           git diff --cached --quiet && exit 0
           git config user.name "mbtv-bot"
           git config user.email "actions@users.noreply.github.com"

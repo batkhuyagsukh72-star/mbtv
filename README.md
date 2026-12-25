@@ -1,2 +1,2 @@
 # MBTV (mbtv.mn)
-Статик сайт, GitHub Pages. Одоогоор демо: төлбөр бодитоор хийгдэхгүй.
+Статик сайт, GitHub Pages. Сервер нь Supabase дотор `mbtv` схем. Админ: https://mbtv.mn/#/admin
