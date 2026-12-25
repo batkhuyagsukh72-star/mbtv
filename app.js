@@ -126,7 +126,7 @@
   const fr = m => `--fr:${m.room};--fra:${m.room}b8;--fl:${m.lit};--fl2:${mix(m.lit)}`;
   /* зургийн зам: демо кино файлаас, эзний оруулсан кино энэ хөтчийн сангаас */
   const URLS = {};
-  const src = (m, k) => m.nil ? `a/nil${m.nil}.webp` : m.img ? m.img + k + '.webp' : m.own ? (URLS[m.id] || {})[k] || '' : `a/${m.id}${k}.webp`;
+  const UPK = { t: 'tp', cs: 'cp' }, src = (m, k) => m.nil ? `a/nil${m.nil}.webp` : m.img ? m.img + (UPK[k] || k) + '.webp' : m.own ? (URLS[m.id] || {})[k] || '' : `a/${m.id}${k}.webp`;
   const go = h => { if (location.hash === h) render(); else location.hash = h; };
   /* ---------- сервер ---------- */
   const NET = 'Интернэт холболтоо шалгаад дахин оролдоно уу.';
@@ -243,14 +243,17 @@
   if (mouse.matches && !reduce) document.addEventListener('pointermove', tilt, { passive: true });
 
   /* ---------- багц ---------- */
-  function pack(p, i, n, art) {
-    const m = art[i % art.length], x = n > 1 ? i / (n - 1) : 1, mix2 = (a, b) => a + (b - a) * x, many2 = n > 2;
+  function pack(p, i, n, m) {
+    const x = n > 1 ? i / (n - 1) : 1, mix2 = (a, b) => a + (b - a) * x, many2 = n > 2;
     return `<button type="button" class="pk" data-plan="${p.id}" style="${fr(m)};--pw:${mix2(many2 ? 70 : 86, 100).toFixed(1)}%;--ph:${Math.round(mix2(many2 ? 300 : 360, many2 ? 492 : 430))}px;--pf:${mix2(1, many2 ? 1.42 : 1.25).toFixed(2)}">
       <span class="fr"></span>${screen(m, { plain: true, z: many2 ? (phone.matches ? 1.06 : 1.34) : (phone.matches ? 1.06 : 1) })}
       <span class="tx">${p.badge || p.best ? `<span class="tg">${esc(p.badge || 'Санал болгох')}</span>` : ''}<span class="d h">${esc(p.name)}</span>${p.old > p.price ? `<s class="n">${money(p.old)}</s>` : ''}<span class="pz n">${money(p.price)}</span>${p.descr ? `<span class="pd">${esc(p.descr)}</span>` : `<span class="pd n">өдөрт ${money(Math.round(p.price / p.days))}</span>`}</span></button>`;
   }
+  /* админы сонгосон нүүр зураг: киноны постер эсвэл өөрийн зураг. Сонгоогүй бол өөрөө тааруулна */
+  const cover = p => { const c = p && p.kind === 'vip' && p.cov; if (!c) return null; if (c.m) return c.m; if (c.f) { const m = film(c.f); return m && !m.off && !m.x ? m : null; } return c.img ? Object.assign({ id: 0, n: '', g: '', d: '', p: 0, s: '', L: 0, e: 0, top: 0, px: [0, 1], ar: .75 }, c) : null; };
+  const packPic = () => { const l = vips(); return cover(l.find(p => p.best) || l[0]) || pic(CFG.page.pack); };
   const artFor = kind => { const every = kind === 'vip' ? newest() : ageOk() ? adults() : [], l = every.filter(m => m.L), own = l.filter(m => m.own && m.px && m.px[0] > .1 && m.px[1] < .9).sort((a, b) => b.id - a.id), pick = PLANS.filter(p => p.kind === kind).map(p => film(PLA[p.id] || p.art)).filter(m => m && !m.off && (kind === 'vip' || ageOk())); const u = own.length >= 4 ? own : [...new Map([...pick, ...l, ...every].map(m => [m.id, m])).values()]; return [...u, ...(kind === 'vip' ? NIL.slice(0, Math.max(0, 4 - u.length)) : NIL.slice(4))]; };
-  const packs = (kind, list) => { const l = list || plans().filter(p => p.kind === kind), a = artFor(kind); return a.length && l.length ? `<div class="pks">${l.map((p, i) => pack(p, i, l.length, a)).join('')}</div>` : ''; };
+  const packs = (kind, list) => { const l = list || plans().filter(p => p.kind === kind), a = artFor(kind); if (!a.length || !l.length) return ''; const cs = l.map(cover), used = new Set(cs.map(m => m && m.id).filter(Boolean)), sp = a.slice(l.length).filter(m => !used.has(m.id)); return `<div class="pks">${l.map((p, i) => { const m = a[i % a.length]; return pack(p, i, l.length, cs[i] || (m.id && used.has(m.id) && sp.length ? sp.shift() : m)); }).join('')}</div>`; };
   const single = () => `<div class="one"><p>${wd('p_one')}</p><a class="b s" href="#/movies">${wd('p_onebtn')}</a></div>`;
 
   /* ---------- нүүр ---------- */
@@ -332,7 +335,7 @@
     on('.rm', 'pointerenter', (e, a) => { if (e.pointerType === 'mouse') { a.closest('section').dataset.room = a.dataset.id; light(film(a.dataset.id)); } });
     bindPlans(); bindTrailers();
     if (!user() && !S.get('promoSeen', false)) timers.push(setTimeout(() => {
-      if (dlg.open || !/^#?\/?$/.test(location.hash)) return; S.set('promoSeen', true); const m = pic(CFG.page.pack);
+      if (dlg.open || !/^#?\/?$/.test(location.hash)) return; S.set('promoSeen', true); const m = packPic();
       openDlg(`<div class="dk" style="${fr(m)};background:${m.room};border-radius:inherit;margin:-28px;padding:28px"><div style="width:56%;margin:44px auto 0">${screen(m, { plain: true })}</div><h3 id="dlgT" style="margin-top:22px;padding:0">${wd('w_title')}</h3><p style="margin-top:8px">${wd('w_sub')}</p><a class="b wide" href="#/packages" data-close style="margin-top:20px">${wd('w_btn')}</a></div>`);
     }, 25000));
   }
@@ -571,7 +574,7 @@
   }
   function paid(o, via) { if (o.status === 'paid') return; o.status = 'paid'; o.via = via; o.paidAt = Date.now(); o.until = grant(o); saveOrder(o); if (via === 'admin') { const n = S.get('notices', []); n.push(o.title); S.set('notices', n); } }
   const ST = { pending: 'Төлөөгүй', review: 'Шалгаж байна', paid: 'Төлсөн', cancel: 'Цуцалсан' };
-  const asked = {}, artOf = o => { if (o.kind === 'rent') return film(o.ref) || pic(o.ref); const p = plan(o.ref); return p ? pic(p.art, p.kind === 'adult') : pic(CFG.page.pack); };
+  const asked = {}, artOf = o => { if (o.kind === 'rent') return film(o.ref) || pic(o.ref); const p = plan(o.ref); return p ? cover(p) || pic(p.art, p.kind === 'adult') : pic(CFG.page.pack); };
   const askP = t => { const ios = /iPhone|iPad|iPod/.test(UA), can = 'Notification' in window ? Notification.permission === 'default' : ios; return can && !S.get('push', false) && !S.get('pushAsked', false) ? `<div class="one"><p>${t}</p><button class="b s sm" type="button" id="py">Авна</button></div>` : ''; };
   function pay(code) {
     const o = order(code); if (!user()) { setTimeout(() => go('#/login')); return ''; }
@@ -686,7 +689,7 @@
   function my() {
     const u = user(); if (!u) { setTimeout(() => go('#/login?next=/my')); return ''; }
     const n = Date.now(), r = S.get('rent', {}), p = S.get('plans', {}), a = [];
-    if (p.vip > n) a.push(li(th(pic(CFG.page.pack)), wd(isFam() ? 'fam_name' : 'vip_name'), 'Бүх кино, ' + (isFam() ? maxd() + ' төхөөрөмж, ' : '') + dt(p.vip) + ' хүртэл', cd(p.vip), '#/movies'));
+    if (p.vip > n) a.push(li(th(isFam() ? pic(CFG.page.pack) : packPic()), wd(isFam() ? 'fam_name' : 'vip_name'), 'Бүх кино, ' + (isFam() ? maxd() + ' төхөөрөмж, ' : '') + dt(p.vip) + ' хүртэл', cd(p.vip), '#/movies'));
     if (p.adult > n) a.push(li(th(pic(31, 1)), '18+ багц', dt(p.adult) + ' хүртэл', cd(p.adult), '#/18'));
     Object.keys(r).forEach(k => { const m = film(k); if (m && r[k] > n) a.push(li(th(m), esc(T(m)), prog(m) ? prog(m) + '% үзсэн' : 'Түрээс', cd(r[k]), '#/watch/' + m.id)); });
     const mine = orders().filter(o => o.uid === u.id), sv = S.get('save', []).map(film).filter(m => m && !m.off && (!m.x || ageOk()));
@@ -710,6 +713,28 @@
     if (!wk) wk = new Worker('lib/cut.worker.js?v=12');
     return new Promise((ok, no) => { wk.onmessage = e => { const d = e.data; if (d.done) ok(d.done); else if (d.err) { wk.terminate(); wk = null; no(new Error(d.err)); } else step(d.p, d.t); }; wk.onerror = () => { wk = null; no(new Error('worker')); }; wk.postMessage({ file }); });
   }
+  const stopWork = () => { if (wk) { wk.terminate(); wk = null; } };
+  const enc = (c, q) => new Promise((ok, no) => c.toBlob(b => b && b.type === 'image/webp' ? ok(b) : c.toBlob(j => j ? ok(j) : no(new Error('img')), 'image/jpeg', q + .04), 'image/webp', q));
+  const draw = (i, W, H) => { const c = document.createElement('canvas'); c.width = Math.round(W); c.height = Math.round(H); const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height); return c; };
+  /* дүр таслахгүй энгийн зураг: хэмжээг тааруулж, өнгийг нь зургаас авна */
+  async function flat(file) {
+    const u = URL.createObjectURL(file), i = new Image(); try { i.src = u; await i.decode(); const w = i.naturalWidth, h = i.naturalHeight, r = h / w, W = Math.min(900, w), sm = draw(i, 40, 40), d = sm.getContext('2d').getImageData(0, 0, 40, 40).data; let X = 0, Y = 0, N = 0, S0 = 0; const bt = [0, 0, 0];
+      for (let k = 0; k < d.length; k += 4) { const [hh, ss, ll] = hsl('#' + [d[k], d[k + 1], d[k + 2]].map(v => v.toString(16).padStart(2, '0')).join('')), q = ss * (1 - Math.abs(ll * 2 - 1)); X += Math.cos(hh * Math.PI / 180) * q; Y += Math.sin(hh * Math.PI / 180) * q; S0 += q; N++; if (k >= d.length * .95) [0, 1, 2].forEach(z => { bt[z] += d[k + z]; }); }
+      const H = (Math.atan2(Y, X) * 180 / Math.PI + 360) % 360, sat = Math.min(.72, .3 + S0 / N), nb = d.length / 4 * .05, col = [0, 32, -34, 180].map(a => ({ room: hex(H + a, sat, .15), lit: hex(H + a, .92, .7) }));
+      return { v: 2, ar: +(w / h).toFixed(4), L: 0, e: 0, top: 0, px: [0, 1], bt: '#' + bt.map(v => Math.min(255, Math.round(v / nb * .8)).toString(16).padStart(2, '0')).join(''), col, p: await enc(draw(i, W, W * r), .84), ps: await enc(draw(i, Math.min(440, w), Math.min(440, w) * r), .8), g: await enc(draw(draw(i, 22, 22 * r), 200, 200 * r), .8) };
+    } finally { URL.revokeObjectURL(u); }
+  }
+  /* хөндлөн зургийг картад таарах босоо хэлбэрт голоор нь тайрна */
+  async function tall(file) {
+    const u = URL.createObjectURL(file), i = new Image(); try { i.src = u; await i.decode(); const w = i.naturalWidth, h = i.naturalHeight; if (w / h <= .85) return file; const W = h * .75, k = Math.min(1, 1350 / h), c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(h * k); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(i, (w - W) / 2, 0, W, h, 0, 0, c.width, c.height); return await enc(c, .92); } finally { URL.revokeObjectURL(u); }
+  }
+  /* webp бичиж чаддаггүй хөтөч (Safari): тунгалаг давхаргагүй, jpg хэлбэрээр */
+  async function cut(file, step) { const r = await work(file, step); return r.p && r.p.type === 'image/webp' ? r : flat(file); }
+  const upArt = async b => {
+    const key = [...crypto.getRandomValues(new Uint8Array(6))].map(x => x.toString(16).padStart(2, '0')).join(''); let base = '';
+    for (const k of Object.keys(b)) { if (!b[k]) continue; const n = UPK[k] || k; try { const x = await (await fetch(API.url + '/functions/v1/mbtv?a=up&n=' + key + n + '.webp', { method: 'POST', headers: { 'x-token': tok(), 'content-type': 'image/webp' }, body: b[k] })).json(); if (!x.url) return { error: x.error || NET }; base = x.url.slice(0, -(n.length + 5)); } catch (e) { return { error: NET }; } }
+    return { base };
+  };
   let pre = null;
   const addPage = () => `<div id="ad0">${pre ? `<div class="one" style="margin:0 0 22px"><p><b>${esc(pre.n)}</b> киноны постерийг оруулна уу. Нэр, хугацаа, видео нь өөрөө бөглөгдөнө.</p><button class="b s sm" type="button" id="prx">Болих</button></div>` : ''}<label class="dz" id="dz">${I.add}<b>Постероо энд тавь</b><span>Эсвэл дарж сонгоно. Хэд хэдийг зэрэг сонгож болно.</span><input type="file" id="fi" accept="image/*" multiple class="sr"></label><p class="nt">Дүрийг таслах, өнгө сонгох, 3D болгох ажлыг сайт өөрөө хийнэ. Төлбөр, кредит шаардахгүй.</p></div><div id="ad1"></div>`;
   /* өмнөх хувилбараар орсон постерыг шинэ хэрэгслээр дахин хийнэ */
@@ -730,7 +755,7 @@
     const f = que.shift(), bx = $('#ad1'); if (!f || !bx) return; busy = true; draft = null; $('#ad0').hidden = true;
     const u = URL.createObjectURL(f); bx.innerHTML = `<div class="nw"><div><img src="${u}" alt="Таны постер" style="width:100%;border-radius:28px"></div><div>${LD('big')}<h2 id="stp" style="margin-top:22px">Уншиж байна</h2><div class="pgb"><i style="transform:scaleX(.02)"></i></div><p class="nt">Эхний постерт хэрэгсэл татах тул 1 минут орчим, дараагийнх нь 10–20 секунд болно.</p></div></div>`;
     try {
-      const r = await work(f, (p, t) => { const b = $('.pgb i'), h = $('#stp'); if (b) { b.style.transform = `scaleX(${p})`; h.textContent = t; } });
+      const r = await cut(f, (p, t) => { const b = $('.pgb i'), h = $('#stp'); if (b) { b.style.transform = `scaleX(${p})`; h.textContent = t; } });
       const { col, L, ar, ms, cover, e, bt, top, px, v, ...b } = r;
       draft = { b, col, L0: L, m: { v, e, bt, top, px, id: DR, own: 1, off: 1, n: '', g: GENRES[0], d: '', p: 3900, s: '', room: col[0].room, lit: col[0].lit, L, ar, hero: 1 } }; if (pre) { Object.assign(draft.m, { n: pre.n, d: pre.d || '', video: pre.v, p: pre.p || 5000 }, pre.id ? { eid: pre.id, g: pre.g, s: pre.s, tg: pre.tg, hero: pre.hero ? 1 : 0, soon: pre.soon ? 1 : 0 } : {}); pre = null; } hang(DR, b);
     } catch (e) { busy = false; if ($('#ad1')) { $('#ad0').hidden = false; $('#ad1').innerHTML = '<p class="er" style="margin-top:20px">Энэ постерийг боловсруулж чадсангүй. Компьютерийн Chrome дээр дахин оролдоорой.</p>'; } return; }
@@ -807,7 +832,7 @@
     root.classList.add('adm'); light(NIL[0]); const el = $('#adr');
     adLoad().then(() => {
       if (!el.isConnected) return;
-      adOpen = adOpen || window.MBTV_ADMIN({ $, $$, on, esc, money, dt, I, sv, S, toast, act, rpcAct, openDlg, closeDlg, go, src, TD, wr, wd, pname, packs, famBox, hbs, cst, col, single, draft: o => { TXO = o; }, addPage, bindAdd, plans, films: () => FILMS.filter(m => m.id !== DR), texts: () => CFGS.texts || {}, lists: () => ({ genres: GENRES, heroes: HEROES, stories: STORIES }), alerts: () => adN, setAlerts: n => { if (n !== null) { adN = n; badge(); } }, setPre: p => { pre = p; }, push: () => push(), pushOn: () => S.get('push', false), hash: h => { history.replaceState(history.state, '', h); lastH = location.hash; }, refresh: () => { catAt = 0; return cat(); }, logo: () => $('.hd .lgi').outerHTML });
+      adOpen = adOpen || window.MBTV_ADMIN({ $, $$, on, esc, money, dt, I, sv, S, toast, act, rpcAct, openDlg, closeDlg, go, src, TD, wr, wd, pname, packs, famBox, hbs, cst, col, single, cover, cut, flat, tall, stopWork, upArt, hang, LD, draft: o => { TXO = o; }, addPage, bindAdd, plans, films: () => FILMS.filter(m => m.id !== DR), texts: () => CFGS.texts || {}, lists: () => ({ genres: GENRES, heroes: HEROES, stories: STORIES }), alerts: () => adN, setAlerts: n => { if (n !== null) { adN = n; badge(); } }, setPre: p => { pre = p; }, push: () => push(), pushOn: () => S.get('push', false), hash: h => { history.replaceState(history.state, '', h); lastH = location.hash; }, refresh: () => { catAt = 0; return cat(); }, logo: () => $('.hd .lgi').outerHTML });
       adOpen(el, q);
     }, () => { if (el.isConnected) el.innerHTML = `<section class="w pg"><h1>Холбогдсонгүй</h1><p class="sub">${NET}</p><div class="go"><button class="b" type="button" onclick="location.reload()">Дахин оролдох</button></div></section>`; });
   }
@@ -819,9 +844,7 @@
   /* бэлэн болсон постерыг сервер рүү илгээж, киног нийтэлнэ */
   async function pubReal(d, m, b) {
     const er = $('#ae'); er.textContent = ''; if (!(m.p >= 100)) { er.textContent = 'Үнэ 100₮-өөс багагүй байна.'; return; } if (m.video && !/^[0-9a-f-]{36}$|^https:\/\//i.test(m.video)) { er.textContent = 'Video ID буруу байна. Bunny-гаас хуулж тавина.'; $('#av').focus(); return; }
-    const h = b.innerHTML; b.disabled = true; b.innerHTML = LD() + 'Илгээж байна'; const key = [...crypto.getRandomValues(new Uint8Array(6))].map(x => x.toString(16).padStart(2, '0')).join(''); let base = '';
-    const bad = t => { b.disabled = false; b.innerHTML = h; er.textContent = t; };
-    for (const k of Object.keys(d.b)) { if (!d.b[k]) continue; try { const x = await (await fetch(API.url + '/functions/v1/mbtv?a=up&n=' + key + k + '.webp', { method: 'POST', headers: { 'x-token': tok(), 'content-type': 'image/webp' }, body: d.b[k] })).json(); if (!x.url) return bad(x.error || NET); base = x.url.slice(0, -(k.length + 5)); } catch (e) { return bad(NET); } }
+    const h = b.innerHTML; b.disabled = true; b.innerHTML = LD() + 'Илгээж байна'; const bad = t => { b.disabled = false; b.innerHTML = h; er.textContent = t; }, up = await upArt(d.b), base = up.base; if (up.error) return bad(up.error);
     const { room, lit, L, e, bt, top, px, ar, v } = m, x = await rpc('admin', { _token: tok(), _a: 'film', _p: { ...(m.eid ? { id: m.eid } : { off: !m.video && !m.soon }), name: m.n, price: m.p, adult: !!m.x, soon: !!m.soon && !m.video, tags: tags(m), hero: !!m.hero, genre: m.g, dur: m.d || '', descr: m.s || '', video: m.video || '', meta: { room, lit, L, e, bt, top, px, ar, v, img: base, og: base + 'p.webp' } } }); if (x.error) return bad(x.error);
     FILMS = FILMS.filter(y => y.id !== DR); draft = null; toast('«' + m.n + '» ' + (m.eid ? 'шинэчлэгдлээ' : m.video ? 'нийтлэгдлээ' : 'хадгалагдлаа. Video ID оруулахад харагдана')); catAt = 0; await cat(); if (que.length) next(); else go('#/admin?t=films');
   }
