@@ -925,7 +925,7 @@
     cat(); if (inApp() && !/^\/(pay|admin)/.test(parse().p)) { let c = ''; try { c = sessionStorage.getItem('mb_gd'); sessionStorage.setItem('mb_gd', '1'); } catch (e) {} if (!c) setTimeout(() => { if (!dlg.open && !/^\/(pay|login|watch)/.test(parse().p)) guide(); }, 5200); }
   }
   let catAt = 0, catP = null, up = false; const cat = () => { if (Date.now() - catAt < 3e4) return catP; catAt = Date.now(); return catP = cat1(); };
-  async function cat1() { const c = await rpc('catalog', { _rev: REV }); if (c.error) { catAt = 0; return; } if (c.same || !c.films) return; const w = !got; got = true; S.set('cat', c); applyCat(c); if (w && !up) return; if (!dlg.open && !/^\/(watch|login|pay|admin)/.test(parse().p)) render(); else { head(); $('#h18').hidden = parse().p === '/promo'; const g = $('#gw'), h = $('#ph'); if (g && h && !h.readOnly) g.hidden = !CFGS.google; } }
+  async function cat1() { const c = await rpc('catalog', { _rev: REV }); if (c.error) { catAt = 0; return; } if (c.same || !c.films) return; const w = !got; got = true; S.set('cat', c); applyCat(c); if (w && !up) return; if (!dlg.open && (!/^\/(watch|login|pay|admin)/.test(parse().p) || (/^\/watch/.test(parse().p) && !$('#pl')))) render(); else { head(); $('#h18').hidden = parse().p === '/promo'; const g = $('#gw'), h = $('#ph'); if (g && h && !h.readOnly) g.hidden = !CFGS.google; } }
   const sc = () => $('.hd').classList.toggle('on', scrollY > 12); addEventListener('scroll', sc, { passive: true }); sc();
   addEventListener('keydown', e => { if (e.key === '/' && !dlg.open && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { e.preventDefault(); search(); } });
 
