@@ -899,7 +899,7 @@
   let stale = false, hid = 0; const VER = (document.querySelector('script[src*="app.js"]') || { src: '' }).src.split('v=')[1] || '';
   const fresh = async () => { if (!REAL || stale) return stale; try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(), n = (t.match(/app\.js\?v=(\d+)/) || [])[1]; if (n && VER && n !== VER) stale = true; } catch (e) {} return stale; };
   async function boot() {
-    document.addEventListener('visibilitychange', async () => { if (document.hidden) { hid = Date.now(); return; } const away = Date.now() - hid; cat(); if (await fresh() && away > 6e4 && !/^\/(watch|pay)/.test(parse().p) && !dlg.open) location.reload(); });
+    document.addEventListener('visibilitychange', async () => { if (document.hidden) { hid = Date.now(); return; } const away = Date.now() - hid; cat(); if (await fresh() && away > 6e4 && !/^\/(watch|pay|admin)/.test(parse().p) && !dlg.open) location.reload(); });
     setTimeout(ping, 4000); let pk = 0; setInterval(() => { if (!document.hidden || ++pk % 3 === 0) ping(); }, 3e4);
     setInterval(fresh, 6e5); addEventListener('hashchange', () => { if (stale && !/^\/(watch|pay)/.test(parse().p)) location.reload(); });
     cat(); if (inApp() && !/^\/(pay|admin)/.test(parse().p)) { let c = ''; try { c = sessionStorage.getItem('mb_gd'); sessionStorage.setItem('mb_gd', '1'); } catch (e) {} if (!c) setTimeout(() => { if (!dlg.open && !/^\/(pay|login|watch)/.test(parse().p)) guide(); }, 5200); }
