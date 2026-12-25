@@ -17,16 +17,21 @@
   const phone = matchMedia('(max-width:759px)');
   const mouse = matchMedia('(hover:hover) and (pointer:fine)');
 
+  /* ---------- жинхэнэ горим: асаагүй бол доорх бүх зүйл демо хэвээр ---------- */
+  const API = window.KTV_API || {};
+  try { const f = /[?&]real=([01])/.exec(location.search); if (f) { if (f[1] === '1') localStorage.setItem('mb_real', '1'); else localStorage.removeItem('mb_real'); } } catch (e) {}
+  const REAL = !!API.url && (API.on || (() => { try { return localStorage.getItem('mb_real') === '1'; } catch (e) { return false; } })());
+
   /* ---------- хадгалалт ---------- */
-  const mem = {};
+  const mem = {}, PFX = REAL ? 'mb_' : 'ktv_', K = k => (k === 'th' ? 'ktv_' : PFX) + k;
   const S = {
-    get(k, d) { try { const v = localStorage.getItem('ktv_' + k); return v ? JSON.parse(v) : d; } catch (e) { return k in mem ? mem[k] : d; } },
-    set(k, v) { try { localStorage.setItem('ktv_' + k, JSON.stringify(v)); } catch (e) { mem[k] = v; } },
-    del(k) { try { localStorage.removeItem('ktv_' + k); } catch (e) { delete mem[k]; } }
+    get(k, d) { try { const v = localStorage.getItem(K(k)); return v ? JSON.parse(v) : d; } catch (e) { return k in mem ? mem[k] : d; } },
+    set(k, v) { try { localStorage.setItem(K(k), JSON.stringify(v)); } catch (e) { mem[k] = v; } },
+    del(k) { try { localStorage.removeItem(K(k)); } catch (e) { delete mem[k]; } }
   };
   /* киноны жагсаалт солигдсон тул хуучин демо захиалга, тохиргоог нэг удаа цэвэрлэнэ (өөрөө нэмсэн кино IndexedDB-д үлдэнэ) */
   if (S.get('dv', 0) !== 3) { ['orders', 'over', 'prog', 'rent', 'save', 'want', 'notices', 'promoSeen'].forEach(S.del); S.set('dv', 3); }
-  const over = () => Object.assign({ films: {}, plans: {}, maint: false }, S.get('over', {}));
+  const over = () => Object.assign({ films: {}, plans: {}, maint: false }, REAL ? {} : S.get('over', {}));
   const setOver = fn => { const o = over(); fn(o); S.set('over', o); };
   const all = () => { const o = over().films; return FILMS.map(m => Object.assign({}, m, o[m.id] || {})); };
   const film = id => all().find(m => m.id === +id);
@@ -73,6 +78,27 @@
   const URLS = {};
   const src = (m, k) => m.own ? (URLS[m.id] || {})[k] || '' : `a/${m.id}${k}.webp`;
   const go = h => { if (location.hash === h) render(); else location.hash = h; };
+  /* ---------- сервер ---------- */
+  const NET = 'Интернэт холболтоо шалгаад дахин оролдоно уу.';
+  const rpc = async (fn, a) => {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 45000);
+    try {
+      const x = await fetch(API.url + '/rest/v1/rpc/mbtv_' + fn, { method: 'POST', headers: { apikey: API.key, 'Content-Type': 'application/json' }, body: JSON.stringify(a || {}), signal: c.signal });
+      if (!x.ok) return { error: x.status >= 500 || x.status === 404 ? 'Сервер түр хариу өгөхгүй байна. Дахин оролдоно уу.' : NET };
+      const j = x.status === 204 ? {} : (await x.json()) || {}; if (j.error === 'auth') { leave(); return { error: 'Дахин нэвтэрнэ үү.', auth: true }; } return j;
+    } catch (e) { return { error: NET }; } finally { clearTimeout(t); }
+  };
+  const tok = () => S.get('tok', ''), PAYS = {};
+  const conv = o => Object.assign({}, o, { ref: o.kind === 'rent' ? +o.ref : o.ref, method: 'qpay', uid: (S.get('user', {}) || {}).id });
+  const leave = () => ['tok', 'user', 'rent', 'plans', 'orders', 'notices', 'dev'].forEach(S.del);
+  const take = me => { if (!me) return; S.set('user', me.user); S.set('rent', me.rent); S.set('plans', me.plans); S.set('orders', me.orders.map(conv)); S.set('notices', me.notices); S.set('dev', me.devices); };
+  let syncAt = 0;
+  /* серверээс эрх, захиалгаа шинэчилнэ. Апп-аас буцаж ирэхэд ч ажиллана */
+  const sync = async force => {
+    if (!REAL || !tok() || (!force && Date.now() - syncAt < 2e4)) return; syncAt = Date.now();
+    const sig = () => JSON.stringify(['rent', 'plans', 'notices', 'user'].map(k => S.get(k, null)).concat(S.get('orders', []).map(o => o.code + o.status))), a = sig(), m = await rpc('me', { _token: tok() });
+    if (m.auth) return render(); if (m.error) return; take(m); if (sig() !== a && !dlg.open && !/^\/(watch|login)/.test(parse().p)) render();
+  };
   const weak = p => /^(\d)\1+$/.test(p) || '01234567890'.includes(p) || '9876543210'.includes(p) || ['1212', '2580', '1122', '6969'].includes(p);
   const inApp = () => /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Messenger|Line\//i.test(navigator.userAgent || '');
   let toastT;
@@ -331,30 +357,42 @@
         <div class="fd" id="fCode" hidden><label for="cde">SMS-ээр ирсэн 6 оронтой код</label><input class="in cde" id="cde" inputmode="numeric" maxlength="6" autocomplete="one-time-code" spellcheck="false"><p class="nt"><button type="button" class="lk" id="resend" disabled>Код дахин авах</button> <span id="cdw" class="n"></span></p></div>
         <div id="fSet" hidden><div class="fd"><label for="np">Шинэ PIN, ${PIN} оронтой</label><input class="in cde" id="np" type="password" inputmode="numeric" maxlength="${PIN}" autocomplete="new-password"></div><div class="fd"><label for="np2">PIN давтах</label><input class="in cde" id="np2" type="password" inputmode="numeric" maxlength="${PIN}" autocomplete="new-password"></div></div>
         <p class="er" id="er" aria-live="polite"></p><button class="b wide" type="submit" id="lb">Үргэлжлүүлэх</button><button class="b s wide" type="button" id="skip" hidden style="margin-top:10px">Дараа үүсгэх</button></form>
-      <div id="gw"><div class="or">эсвэл</div><button class="b s wide" type="button" id="gb">Google-ээр нэвтрэх</button></div><p class="nt">Демо: SMS явахгүй, дурын 6 оронтой код бичээд орно.</p></div></div></section>`;
+      <div id="gw"><div class="or">эсвэл</div><button class="b s wide" type="button" id="gb">Google-ээр нэвтрэх</button></div>${REAL ? '' : '<p class="nt">Демо: SMS явахгүй, дурын 6 оронтой код бичээд орно.</p>'}</div></div></section>`;
   }
   function bindLogin(q) {
     light(film(CFG.page.login));
     if (user()) { go(q.next ? '#' + q.next : '#/my'); return; }
     const er = $('#er'), users = () => S.get('users', {}); let step = 'ph', ph = '', reset = false;
     const set = st => {
-      step = st; $('#fPin').hidden = st !== 'pin'; $('#fCode').hidden = st !== 'code'; $('#fSet').hidden = st !== 'set'; $('#fPh').hidden = st === 'set'; $('#ph').readOnly = st !== 'ph'; $('#skip').hidden = st !== 'set'; $('#gw').hidden = st !== 'ph';
+      step = st; $('#fPin').hidden = st !== 'pin'; $('#fCode').hidden = st !== 'code'; $('#fSet').hidden = st !== 'set'; $('#fPh').hidden = st === 'set'; $('#ph').readOnly = st !== 'ph'; $('#skip').hidden = st !== 'set'; $('#gw').hidden = REAL || st !== 'ph';
       $('#lb').textContent = { ph: 'Үргэлжлүүлэх', pin: 'Нэвтрэх', code: 'Баталгаажуулах', set: 'PIN хадгалах' }[st];
       if (st === 'set') { $('#lh').textContent = 'PIN үүсгэх'; $('#lp').textContent = 'Дараагийн удаа SMS хүлээхгүй, дугаар болон PIN-ээр шууд орно.'; }
       const f = { pin: '#pin', code: '#cde', set: '#np' }[st]; if (f) setTimeout(() => $(f) && $(f).focus(), 40);
     };
     const cool = () => { const r = $('#resend'), w = $('#cdw'); const u = () => { if (!r.isConnected) return clearInterval(t); const s = Math.ceil((S.get('smsUntil', 0) - Date.now()) / 1000); r.disabled = s > 0; w.textContent = s > 0 ? s + ' секундын дараа' : ''; if (s <= 0) clearInterval(t); }; const t = setInterval(u, 300); timers.push(t); u(); };
-    const sms = () => { const w = S.get('smsUntil', 0) - Date.now(); if (w > 0) toast('Код саяхан явсан. ' + Math.ceil(w / 1000) + ' секундын дараа дахин авна.'); else { S.set('smsUntil', Date.now() + COOL * 1000); S.set('smsFor', ph); toast(ph + ' дугаарт код илгээлээ'); } set('code'); cool(); };
-    const done = u => { S.set('user', u); if (u.phone) S.set('lastPhone', u.phone); S.del('smsFor'); toast('Нэвтэрлээ'); claim(u); const w = S.get('want', null); S.del('want'); if (w) { const f = w[0] !== 'p', x = f ? film(w[1]) : plan(w[1]); if (x && !(w[0] === 'f' && access(x)) && !(w[2] && w[2] === u.phone)) return startPay(f ? { film: x, gift: w[2] } : { plan: x }); } go(q.next ? '#' + q.next : '#/my'); };
+    if (REAL) $('#gw').hidden = true;
+    const busy = async f => { const b = $('#lb'), h = b.innerHTML; b.disabled = true; b.innerHTML = LD() + 'Түр хүлээнэ үү'; const x = await f(); if (b.isConnected) { b.disabled = false; b.innerHTML = h; } return b.isConnected ? x : null; };
+    const sent = x => { if (!x) return; if (x.error) { er.textContent = x.error; return; } if (x.step === 'pin') return set('pin'); S.set('smsUntil', Date.now() + x.wait * 1000); S.set('smsFor', ph); toast(x.fresh ? ph + ' дугаарт код илгээлээ' : 'Код саяхан явсан. SMS-ээ шалгана уу.'); set('code'); cool(); };
+    const enter = x => { S.set('tok', x.token); take(x.me); };
+    const send = async bad => {
+      if (step === 'ph') { ph = $('#ph').value.replace(/\D/g, ''); if (!/^[6-9]\d{7}$/.test(ph)) return bad('8 оронтой утасны дугаар бичнэ үү.', '#ph'); if (S.get('setpin', false)) { reset = true; S.del('setpin'); return sent(await busy(() => rpc('sms', { _phone: ph }))); } return sent(await busy(() => rpc('start', { _phone: ph }))); }
+      if (step === 'pin') { const v = $('#pin').value; if (!/^\d{4}$/.test(v)) return bad('PIN 4 оронтой тоо байна.', '#pin'); const x = await busy(() => rpc('pin', { _phone: ph, _pin: v })); if (!x) return; if (x.error) return bad(x.error, '#pin'); enter(x); return done(user()); }
+      if (step === 'code') { const v = $('#cde').value.replace(/\D/g, ''); if (v.length !== 6) return bad('6 оронтой код бичнэ үү.', '#cde'); const x = await busy(() => rpc('verify', { _phone: ph, _code: v })); if (!x) return; if (x.error) return bad(x.error, '#cde'); enter(x); return !x.me.user.pin || reset ? set('set') : done(user()); }
+      const v = $('#np').value; if (!/^\d{4}$/.test(v)) return bad('PIN 4 оронтой тоо байна.', '#np'); if (weak(v)) return bad('Амархан таагдах PIN байна (1111, 1234 гэх мэт). Өөрийг сонгоно уу.', '#np'); if (v !== $('#np2').value) return bad('Хоёр PIN таарахгүй байна.', '#np2');
+      const x = await busy(() => rpc('set_pin', { _token: tok(), _pin: v })); if (!x) return; if (x.error) return bad(x.error, '#np'); toast('PIN хадгаллаа'); done(user());
+    };
+    const sms = () => { if (REAL) { er.textContent = ''; return busy(() => rpc('sms', { _phone: ph })).then(sent); } const w = S.get('smsUntil', 0) - Date.now(); if (w > 0) toast('Код саяхан явсан. ' + Math.ceil(w / 1000) + ' секундын дараа дахин авна.'); else { S.set('smsUntil', Date.now() + COOL * 1000); S.set('smsFor', ph); toast(ph + ' дугаарт код илгээлээ'); } set('code'); cool(); };
+    const done = u => { if (!REAL) S.set('user', u); if (u.phone) S.set('lastPhone', u.phone); S.del('smsFor'); toast('Нэвтэрлээ'); if (!REAL) claim(u); const w = S.get('want', null); S.del('want'); if (w) { const f = w[0] !== 'p', x = f ? film(w[1]) : plan(w[1]); if (x && !(w[0] === 'f' && access(x)) && !(w[2] && w[2] === u.phone)) return startPay(f ? { film: x, gift: w[2] } : { plan: x }); } go(q.next ? '#' + q.next : '#/my'); };
     on('#lf', 'submit', e => {
       e.preventDefault(); er.textContent = '';
       const bad = (t, f) => { er.textContent = t; if (f) { $(f).value = f === '#ph' ? $(f).value : ''; $(f).focus(); } };
+      if (REAL) { if (!$('#lb').disabled) send(bad); return; }
       if (step === 'ph') { ph = $('#ph').value.replace(/\D/g, ''); if (!/^[6-9]\d{7}$/.test(ph)) return bad('8 оронтой утасны дугаар бичнэ үү.', '#ph'); const u = users()[ph]; if (u && u.pin) set('pin'); else sms(); }
       else if (step === 'pin') { const u = users()[ph]; if (!u || u.pin !== $('#pin').value) return bad('PIN буруу байна. Мартсан бол SMS кодоор ороорой.', '#pin'); done({ phone: ph, id: u.id }); }
       else if (step === 'code') { if ($('#cde').value.replace(/\D/g, '').length !== 6) return bad('6 оронтой код бичнэ үү.', '#cde'); const a = users(); if (!a[ph]) a[ph] = { id: uid(), at: Date.now() }; S.set('users', a); if (!a[ph].pin || reset) set('set'); else done({ phone: ph, id: a[ph].id }); }
       else { const a = $('#np').value; if (!/^\d{4}$/.test(a)) return bad('PIN 4 оронтой тоо байна.', '#np'); if (weak(a)) return bad('Амархан таагдах PIN байна (1111, 1234 гэх мэт). Өөрийг сонгоно уу.', '#np'); if (a !== $('#np2').value) return bad('Хоёр PIN таарахгүй байна.', '#np2'); const u = users(); u[ph].pin = a; S.set('users', u); done({ phone: ph, id: u[ph].id }); }
     });
-    on('#forgot', 'click', () => { reset = true; sms(); }); on('#resend', 'click', sms); on('#skip', 'click', () => done({ phone: ph, id: users()[ph].id })); on('#gb', 'click', () => done({ email: 'demo@gmail.com', id: uid() }));
+    on('#forgot', 'click', () => { reset = true; sms(); }); on('#resend', 'click', sms); on('#skip', 'click', () => done(REAL ? user() : { phone: ph, id: users()[ph].id })); on('#gb', 'click', () => done({ email: 'demo@gmail.com', id: uid() }));
     if (S.get('smsUntil', 0) > Date.now() && S.get('smsFor', '') && S.get('smsFor', '') === $('#ph').value) { ph = $('#ph').value; set('code'); cool(); }
   }
 
@@ -367,9 +405,43 @@
   function startPay(o) {
     const u = user();
     if (!u) { S.set('want', o.film ? [o.gift ? 'g' : 'f', o.film.id, o.gift] : ['p', o.plan.id]); toast('Эхлээд нэвтэрнэ үү'); return go('#/login?next=' + encodeURIComponent(o.film ? '/m/' + o.film.id : o.plan.kind === 'adult' ? '/18?b=1' : '/packages')); }
+    if (REAL) return buy(o);
     const ref = o.film ? o.film.id : o.plan.id, old = orders().find(x => x.uid === u.id && x.ref === ref && (x.gift || '') === (o.gift || '') && x.status === 'pending' && Date.now() - x.at < 9e5);
     const x = old || { code: newCode(), kind: o.film ? 'rent' : 'plan', ref, gift: o.gift || '', title: (o.gift ? 'Бэлэг: ' : '') + (o.film ? T(o.film) : pname(o.plan)), price: o.film ? o.film.p : o.plan.price, status: 'pending', method: 'qpay', at: Date.now(), who: u.phone || u.email, uid: u.id };
     saveOrder(x); go('#/pay/' + encodeURIComponent(x.code));
+  }
+  let buying = false;
+  async function buy(o) {
+    if (buying) return; buying = true; openDlg(`<div class="wt1">${LD('big')}<h3 id="dlgT">QPay нэхэмжлэх үүсгэж байна</h3></div>`);
+    const x = await rpc('order', { _token: tok(), _kind: o.film ? 'rent' : 'plan', _ref: String(o.film ? o.film.id : o.plan.id), _gift: o.gift || '' }); buying = false; closeDlg();
+    if (x.auth) { S.set('want', o.film ? [o.gift ? 'g' : 'f', o.film.id, o.gift] : ['p', o.plan.id]); toast(x.error); return go('#/login?next=' + encodeURIComponent(o.film ? '/m/' + o.film.id : '/packages')); }
+    if (!x.code) return toast(x.error || NET); PAYS[x.code] = x; saveOrder(conv(x)); go('#/pay/' + encodeURIComponent(x.code));
+  }
+  /* бодит QR: зургийг нь сервер хадгалахгүй, текстээс нь энд зурна */
+  let qrLib = null; const qrLoad = () => qrLib || (qrLib = new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'lib/qr.js?v=11'; e.onload = () => ok(window.qrcode); e.onerror = () => { qrLib = null; no(); }; document.head.append(e); }));
+  const qrSvg = t => { const q = window.qrcode(0, 'M'); q.addData(t); q.make(); const n = q.getModuleCount(); let d = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`; return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" fill="#0c0c0e" role="img" aria-label="QPay QR код"><path d="${d}"/></svg>`; };
+  const safe = u => /^[a-z][a-z0-9+.-]*:/i.test(u || '') && !/^(javascript|data|vbscript|file|blob):/i.test(u);
+  const bank = u => `<a href="${esc(u.link)}">${/^https:/.test(u.logo || '') ? `<img src="${esc(u.logo)}" alt="" width="28" height="28" loading="lazy">` : ''}<span>${esc(u.description || u.name)}</span></a>`;
+  function payQ(o) {
+    const x = PAYS[o.code]; if (!x) return `<div class="qr sq qw">${LD('big')}</div><p style="text-align:center;margin-top:14px">QR ачаалж байна</p>`;
+    if (!x.qr) return `<p class="er" style="text-align:center">${esc(x.error || NET)}</p><button class="b wide" type="button" id="again" style="margin-top:14px">Дахин оролдох</button>`;
+    const l = (x.urls || []).filter(u => safe(u.link));
+    return `<div class="qr sq" id="qrx"></div><p class="qh" style="text-align:center;margin-top:14px">${matchMedia('(pointer:coarse)').matches && l.length ? 'Банкаа сонгоход апп нь нээгдэнэ. Өөр утаснаас бол QR уншуулна.' : 'Банкны аппаараа уншуулна.'}</p>
+      ${l.length ? `<div class="bk bl">${l.slice(0, 8).map(bank).join('')}</div>${l.length > 8 ? `<details class="mb"><summary>Бусад банк, апп (${l.length - 8})</summary><div class="bk bl">${l.slice(8).map(bank).join('')}</div></details>` : ''}` : ''}<button class="b wide" type="button" id="chk" style="margin-top:16px">Төлбөр шалгах</button><p class="nt" id="cm" style="text-align:center" aria-live="polite">Төлмөгц энэ хуудас өөрөө нээгдэнэ.</p>`;
+  }
+  function bindPayReal(o) {
+    const box = $('#pQ'), t0 = Date.now(); let run = false, lastC = Date.now();
+    const draw = async () => { if (!box.isConnected) return; box.innerHTML = payQ(o); on('#again', 'click', () => { delete PAYS[o.code]; box.innerHTML = payQ(o); load(); }); on('#chk', 'click', () => check(true)); $$('.bl img').forEach(i => i.addEventListener('error', () => i.remove())); const x = PAYS[o.code]; if (x && x.qr) { try { await qrLoad(); const h = $('#qrx'); if (h) h.innerHTML = qrSvg(x.qr); } catch (e) { const h = $('#qrx'); if (h) h.innerHTML = '<p style="color:#111;font-size:14px">QR зурагдсангүй. Банкаа сонгоно уу.</p>'; } } };
+    const load = async () => { const x = await rpc('pay', { _token: tok(), _code: o.code, _check: false }); if (x.auth) return render(); if (x.status === 'paid') { await sync(true); return render(); } PAYS[o.code] = x; draw(); };
+    const check = async loud => {
+      if (run || !box.isConnected) return; run = true; lastC = Date.now(); const b = $('#chk'), h = b && b.innerHTML; if (loud && b) { b.disabled = true; b.innerHTML = LD() + 'Төлбөр шалгаж байна'; }
+      const x = await rpc('pay', { _token: tok(), _code: o.code, _check: true }); run = false; if (!box.isConnected) { if (x.me) take(x.me); return; }
+      if (x.auth) return render(); if (x.me && x.order.status === 'paid') { take(x.me); render(); scrollTo(0, 0); return; }
+      if (loud && b) { b.disabled = false; b.innerHTML = h; $('#cm').textContent = x.error || 'Төлбөр хараахан ороогүй байна. Төлсөн бол хэдэн секундын дараа дахин шалгаарай.'; }
+    };
+    if (PAYS[o.code]) draw(); else load();
+    timers.push(setInterval(() => { const g = Date.now() - t0 < 24e4 ? 5000 : 15000; if (!document.hidden && Date.now() - t0 < 18e5 && Date.now() - lastC >= g && PAYS[o.code] && PAYS[o.code].qr) check(false); }, 1000));
+    const back = () => { if (!document.hidden) check(false); }; document.addEventListener('visibilitychange', back); obs.push({ disconnect: () => document.removeEventListener('visibilitychange', back) });
   }
   /* бэлэг хүлээж авсан хүн нэвтрэх үед эрх нь нээгдэнэ */
   function claim(u) { const g = S.get('gifts', {}), l = g[u.phone]; if (!l || !l.length) return; const r = S.get('rent', {}), n = S.get('notices', []); l.forEach(id => { const m = film(id); if (m) { r[id] = Math.max(r[id] || 0, Date.now()) + RENT_H * 36e5; n.push('Танд ирсэн бэлэг: ' + T(m)); } }); delete g[u.phone]; S.set('gifts', g); S.set('rent', r); S.set('notices', n); }
@@ -380,24 +452,26 @@
   }
   function paid(o, via) { if (o.status === 'paid') return; o.status = 'paid'; o.via = via; o.paidAt = Date.now(); o.until = grant(o); saveOrder(o); if (via === 'admin') { const n = S.get('notices', []); n.push(o.title); S.set('notices', n); } }
   const ST = { pending: 'Төлөөгүй', review: 'Шалгаж байна', paid: 'Төлсөн', cancel: 'Цуцалсан' };
-  const artOf = o => film(o.kind === 'rent' ? o.ref : (plan(o.ref) || { art: CFG.page.pack }).art);
+  const asked = {}, artOf = o => film(o.kind === 'rent' ? o.ref : (plan(o.ref) || { art: CFG.page.pack }).art);
   function pay(code) {
     const o = order(code); if (!user()) { setTimeout(() => go('#/login')); return ''; }
+    if (!o && REAL && !asked[code]) { asked[code] = 1; sync(true).then(() => { if (parse().p.startsWith('/pay/')) render(); }); return `<section class="w pg"><div class="qw">${LD('big')}</div></section>`; }
     if (!o) return none('Захиалга олдсонгүй', 'Захиалгын жагсаалтаас сонгоно уу.', '#/my', 'Миний захиалга');
     const m = artOf(o);
-    if (o.status === 'paid' && o.gift) return `<section class="w ok"><div><h1 class="h" style="font-size:clamp(40px,6vw,88px)">Бэлэг бэлэн</h1><p class="sub"><b class="n">${esc(o.gift)}</b> дугаартай найз тань нэвтэрмэгц «${esc(T(m))}» ${RENT_H} цаг нээгдэнэ.</p><div class="go"><button class="b" type="button" data-share="${m.id}">${I.share}Найздаа холбоос илгээх</button><a class="b s" href="#/my">Миний захиалга</a></div><p class="nt">Демо: бодит сайтад найзад тань SMS өөрөө очно.</p></div><div style="width:min(100%,380px)">${screen(m, { plain: true })}</div></section>`;
+    if (o.status === 'paid' && o.gift) return `<section class="w ok"><div><h1 class="h" style="font-size:clamp(40px,6vw,88px)">Бэлэг бэлэн</h1><p class="sub"><b class="n">${esc(o.gift)}</b> дугаартай найз тань нэвтэрмэгц «${esc(T(m))}» ${RENT_H} цаг нээгдэнэ.</p><div class="go"><button class="b" type="button" data-share="${m.id}">${I.share}Найздаа холбоос илгээх</button><a class="b s" href="#/my">Миний захиалга</a></div>${REAL ? '' : '<p class="nt">Демо: бодит сайтад найзад тань SMS өөрөө очно.</p>'}</div><div style="width:min(100%,380px)">${screen(m, { plain: true })}</div></section>`;
     if (o.status === 'paid') return `<section class="w ok"><div><h1 class="h" style="font-size:clamp(40px,6vw,88px)">Төлбөр орлоо</h1><p class="sub">${esc(o.title)}. ${dt(o.until, o.kind === 'rent')} хүртэл нээлттэй.</p><div class="go">${o.kind === 'rent' ? `<a class="b" href="#/watch/${o.ref}">${I.play}Одоо үзэх</a>` : `<a class="b" href="#/${plan(o.ref).kind === 'adult' ? '18' : 'movies'}">Кино сонгох</a>`}<a class="b s" href="#/my">Миний захиалга</a></div>
       ${'Notification' in window && Notification.permission === 'default' && !S.get('pushAsked', false) ? '<div class="one"><p>Шинэ кино ороход мэдэгдэл авах уу?</p><button class="b s sm" type="button" id="py">Авна</button></div>' : ''}</div><div style="width:min(100%,380px)">${screen(m, { plain: true })}</div></section>`;
     const rv = o.status === 'review';
     return `<section class="w pg"><h1>Төлбөр</h1><div class="py"><div class="su"><div>${screen(m, { plain: true })}</div><div><p class="soft">Захиалга <b class="n">${esc(o.code)}</b></p><p style="font-weight:700;font-size:20px;margin-top:4px">${esc(o.title)}</p><p class="pz h n" style="margin-top:8px">${money(o.price)}</p><p class="soft">${o.kind === 'rent' ? RENT_H + ' цаг' : 'Автоматаар сунгахгүй'}</p></div></div>
-      <div class="pn2 sq"><div class="tgl" role="tablist" aria-label="Төлөх арга"><button type="button" role="tab" id="tQ" aria-selected="${!rv}">QPay</button><button type="button" role="tab" id="tB" aria-selected="${rv}">Дансаар</button></div>
+      <div class="pn2 sq">${REAL ? `<div id="pQ">${payQ(o)}</div>` : `<div class="tgl" role="tablist" aria-label="Төлөх арга"><button type="button" role="tab" id="tQ" aria-selected="${!rv}">QPay</button><button type="button" role="tab" id="tB" aria-selected="${rv}">Дансаар</button></div>
         <div id="pQ"${rv ? ' hidden' : ''}><div class="qr sq">${qr()}</div><p style="text-align:center;margin-top:14px">Банкны аппаараа уншуулна, эсвэл банкаа сонгоно.</p><div class="bk">${BANKS.map(b => `<button type="button">${b}</button>`).join('')}</div><button class="b wide" type="button" id="chk" style="margin-top:16px">Төлбөр шалгах</button><p class="nt" style="text-align:center">Демо QR. «Төлбөр шалгах» дарахад төлсөн болно.</p></div>
         <div id="pB"${rv ? '' : ' hidden'}><dl class="kv"><div><dt>Банк</dt><dd>Хаан банк</dd></div><div><dt>Данс (жишээ)</dt><dd class="n">5000 000 000</dd></div><div><dt>Дүн</dt><dd class="n">${money(o.price)}</dd></div><div><dt>Гүйлгээний утга</dt><dd class="n">${esc(o.code)} <button type="button" class="lk" id="cpy">Хуулах</button></dd></div></dl>
-        ${rv ? '<p style="margin-top:18px"><span class="sg review">Шалгаж байна</span></p><p style="margin-top:10px">Админ шалгаад нээнэ. Нээгдмэгц энд мэдэгдэл гарна.</p>' : '<button class="b wide" type="button" id="sent" style="margin-top:18px">Шилжүүлсэн</button>'}</div></div></div></section>`;
+        ${rv ? '<p style="margin-top:18px"><span class="sg review">Шалгаж байна</span></p><p style="margin-top:10px">Админ шалгаад нээнэ. Нээгдмэгц энд мэдэгдэл гарна.</p>' : '<button class="b wide" type="button" id="sent" style="margin-top:18px">Шилжүүлсэн</button>'}</div>`}</div></div></section>`;
   }
   function bindPay(code) {
     const o = order(code); if (!o) return; light(artOf(o));
     on('#py', 'click', () => { S.set('pushAsked', true); push(); }); if (o.status === 'paid') return;
+    if (REAL) return bindPayReal(o);
     const tab = q => { $('#tQ').setAttribute('aria-selected', String(q)); $('#tB').setAttribute('aria-selected', String(!q)); $('#pQ').hidden = !q; $('#pB').hidden = q; };
     on('#tQ', 'click', () => tab(true)); on('#tB', 'click', () => tab(false)); on('.bk button', 'click', (e, b) => toast('Утсан дээр ' + b.textContent + ' апп нээгдэнэ (демо)'));
     on('#chk', 'click', (e, b) => { b.disabled = true; b.innerHTML = LD() + 'Төлбөр шалгаж байна'; setTimeout(() => { paid(order(code), 'qpay'); render(); scrollTo(0, 0); }, 1300); });
@@ -424,7 +498,7 @@
     const wm = esc((u.phone || u.email) + '  ' + u.id), nx = shown().filter(x => x.id !== m.id && !!x.x === !!m.x).sort((x, y) => (y.g === m.g) - (x.g === m.g)).slice(0, 6);
     return `<section class="w wt"><div class="pl sq" id="pl"><video id="vid" src="v/${m.id < 100 ? m.id + 'w' : 'demo'}.mp4" poster="${src(m, 'p')}" controls playsinline preload="metadata" controlslist="nodownload noplaybackrate nofullscreen" disablepictureinpicture></video><div class="lw" aria-hidden="true">${LOGO}</div><span class="wm" aria-hidden="true">${wm}</span><span class="wm k" aria-hidden="true">${wm}</span><span class="bf" id="bf" hidden>${LD('big')}</span><button class="ib" type="button" id="fsb" aria-label="Бүтэн дэлгэц">${I.fs}</button></div>
       <div class="wb"><div><h1 style="font-size:clamp(26px,3vw,44px)">${esc(T(m))}</h1><p class="soft" style="margin-top:8px">Дуусахад ${cd(a.until)}</p></div><div class="go" style="margin:0"><button class="b s sm" type="button" id="hall" aria-pressed="false">${I.bulb}Гэрэл унтраах</button><button class="b s sm" type="button" data-share="${m.id}">${I.share}Хуваалцах</button></div></div>
-      <p class="alt"><a class="lk" href="v/${m.id < 100 ? m.id + 'w' : 'demo'}.mp4" target="_blank" rel="noopener">Видео гарахгүй бол тусдаа цонхонд нээх</a></p><p class="nt">Демо бичлэг. Бодит сайтад кино хугацаатай, хамгаалалттай холбоосоор тоглоно.</p></section>
+      <p class="alt"><a class="lk" href="v/${m.id < 100 ? m.id + 'w' : 'demo'}.mp4" target="_blank" rel="noopener">Видео гарахгүй бол тусдаа цонхонд нээх</a></p><p class="nt" id="wn">${REAL ? '' : 'Демо бичлэг. Бодит сайтад кино хугацаатай, хамгаалалттай холбоосоор тоглоно.'}</p></section>
       <section class="w sec"><h2>Дараа нь юу үзэх вэ</h2>${row(nx)}</section>`;
   }
   function bindWatch(id) {
@@ -437,6 +511,7 @@
     };
     on('#fsb', 'click', fs); pl.addEventListener('contextmenu', e => e.preventDefault());
     on('#hall', 'click', (e, b) => { const h = root.classList.toggle('hall'); b.setAttribute('aria-pressed', String(h)); b.innerHTML = I.bulb + (h ? 'Гэрэл асаах' : 'Гэрэл унтраах'); });
+    if (REAL) rpc('watch', { _token: tok(), _film: +id }).then(x => { if (!pl.isConnected) return; if (x.auth || /түрээслэх/.test(x.error || '')) { v.pause(); toast(x.error); sync(true); return go(x.auth ? '#/login?next=/watch/' + id : '#/m/' + id); } if (x.video && v.getAttribute('src') !== x.video) { v.src = x.video; const a = $('.alt a'); if (a) a.href = x.video; v.play().catch(() => {}); } else if (!x.error) $('#wn').textContent = 'Энэ киноны бичлэг хараахан ороогүй тул жишээ бичлэг тоглож байна.'; });
     const sv0 = S.get('prog', {})[id];
     v.addEventListener('loadedmetadata', () => { if (v.videoHeight > v.videoWidth) pl.classList.add('po'); if (sv0 && sv0.t > 2 && sv0.t < v.duration - 1) { v.currentTime = sv0.t; toast('Зогсоосон газраас үргэлжиллээ'); } });
     let ls = 0; const keep = f => { if (!v.duration || (!f && Date.now() - ls < 2000)) return; ls = Date.now(); const p = S.get('prog', {}); if (v.ended || v.currentTime > v.duration - .5) delete p[id]; else p[id] = { t: v.currentTime, d: v.duration }; S.set('prog', p); };
@@ -459,10 +534,10 @@
     return `<section class="w pg"><div class="sh"><h1>Миний</h1><p style="font-weight:680"><span class="n">${esc(u.phone || u.email)}</span>, <span class="soft n">ID ${esc(u.id)}</span> <button class="lk" type="button" id="out" style="margin-left:12px">Гарах</button></p></div>
       <div class="two" style="margin-top:44px"><div><h2>Нээлттэй</h2>${a.length ? `<ul class="ls">${a.join('')}</ul>` : `<p class="sub">Одоогоор юу ч нээгээгүй байна.</p><div class="go"><a class="b" href="#/movies">Кино сонгох</a><a class="b vip" href="#/packages">VIP болох</a></div>`}
         ${mine.length ? `<h2 style="margin-top:56px">Захиалга</h2><ul class="ls">${mine.slice(0, 12).map(o => li(th(artOf(o)), esc(o.title), `<span class="n">${esc(o.code)}, ${dt(o.at, true)}, ${money(o.price)}</span>`, `<span class="sg ${o.status}">${ST[o.status]}</span>`, o.status === 'pending' || o.status === 'review' ? '#/pay/' + encodeURIComponent(o.code) : '')).join('')}</ul>` : ''}</div>
-      <div><h2>Тохиргоо</h2><div style="margin-top:14px"><label class="st-row"><span><b>Шинэ киноны мэдэгдэл</b><small>Кино ороход утсанд ирнэ</small></span><input type="checkbox" class="sw" id="pt"${S.get('push', false) ? ' checked' : ''}></label><div class="st-row"><span><b>Төхөөрөмж</b><small>Нэг бүртгэлээр 2 төхөөрөмж</small></span><b class="n">1 / 2</b></div><div class="st-row"><span><b>Гэрэлтэй, харанхуй горим</b><small>Энэ төхөөрөмж дээр санана</small></span><button class="b s sm" type="button" data-theme>Солих</button></div><div class="st-row"><span><b>PIN солих</b><small>SMS кодоор баталгаажуулна</small></span><button class="lk" type="button" id="cp">Солих</button></div></div></div></div></section>
+      <div><h2>Тохиргоо</h2><div style="margin-top:14px"><label class="st-row"><span><b>Шинэ киноны мэдэгдэл</b><small>Кино ороход утсанд ирнэ</small></span><input type="checkbox" class="sw" id="pt"${S.get('push', false) ? ' checked' : ''}></label><div class="st-row"><span><b>Төхөөрөмж</b><small>Нэг бүртгэлээр 2 төхөөрөмж</small></span><b class="n">${REAL ? S.get('dev', 1) : 1} / 2</b></div><div class="st-row"><span><b>Гэрэлтэй, харанхуй горим</b><small>Энэ төхөөрөмж дээр санана</small></span><button class="b s sm" type="button" data-theme>Солих</button></div><div class="st-row"><span><b>PIN солих</b><small>SMS кодоор баталгаажуулна</small></span><button class="lk" type="button" id="cp">Солих</button></div></div></div></div></section>
       ${sv.length ? `<section class="w sec"><h2>Дараа үзэх</h2>${row(sv)}</section>` : ''}`;
   }
-  function bindMy() { light(film(CFG.page.my)); on('#out', 'click', () => { S.del('user'); toast('Гарлаа'); go('#/'); }); on('#pt', 'change', (e, t) => { if (t.checked) push(); else S.set('push', false); }); on('#cp', 'click', () => { const u = user(), us = S.get('users', {}); if (!u.phone) return toast('Google-ээр нэвтэрсэн бүртгэлд PIN хэрэггүй'); if (us[u.phone]) { delete us[u.phone].pin; S.set('users', us); } S.set('lastPhone', u.phone); S.del('user'); go('#/login?next=/my'); }); }
+  function bindMy() { light(film(CFG.page.my)); on('#out', 'click', () => { if (REAL) { rpc('logout', { _token: tok() }); leave(); } S.del('user'); toast('Гарлаа'); go('#/'); }); on('#pt', 'change', (e, t) => { if (t.checked) push(); else S.set('push', false); }); on('#cp', 'click', () => { if (REAL) { S.set('lastPhone', user().phone); S.set('setpin', true); rpc('logout', { _token: tok() }); leave(); return go('#/login?next=/my'); } const u = user(), us = S.get('users', {}); if (!u.phone) return toast('Google-ээр нэвтэрсэн бүртгэлд PIN хэрэггүй'); if (us[u.phone]) { delete us[u.phone].pin; S.set('users', us); } S.set('lastPhone', u.phone); S.del('user'); go('#/login?next=/my'); }); }
 
   /* ---------- эзний оруулсан кино: энэ хөтчийн санд (бодит сайтад серверт) ---------- */
   const DB = () => new Promise((ok, no) => { const r = indexedDB.open('ktv', 1); r.onupgradeneeded = () => r.result.createObjectStore('films', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
@@ -617,20 +692,22 @@
     else if (p === '/my') { h = my(); bind = bindMy; k = 'my'; t = 'Миний, MBTV'; }
     else if ((x = p.match(/^\/pay\/(.+)$/))) { const c = decodeURIComponent(x[1]); h = pay(c); bind = () => bindPay(c); k = 'my'; t = 'Төлбөр, MBTV'; }
     else if (p === '/help') { h = help(); bind = () => light(film(CFG.page.help)); t = 'Тусламж, MBTV'; }
+    else if (p === '/admin' && REAL) { h = none('Админ хэсэг', 'Жинхэнэ горимын админ удахгүй орно.', '#/', 'Нүүр хуудас'); bind = () => light(film(CFG.page.admin)); t = 'Админ, MBTV'; }
     else if (p === '/admin') { h = admin(q); bind = () => bindAdmin(q); t = 'Админ, MBTV'; }
     else h = none('Хуудас олдсонгүй', 'Холбоос буруу эсвэл хуучирсан байна.', '#/', 'Нүүр хуудас');
     document.title = t; head(); app.innerHTML = (/^\/(admin|watch)/.test(p) ? '' : notes()) + h;
     if (!curL) light(film(CFG.page.help));
     $('.ft').classList.toggle('nm', !!app.querySelector('.dr'));
     $('#h18').hidden = p === '/promo'; bind();
-    on('#nx', 'click', (e, b) => { S.set('notices', []); b.closest('.w').remove(); }); on('#ix', 'click', (e, b) => { S.set('iab', true); b.closest('.w').remove(); }); on('#ic', 'click', () => copy(location.href, 'Хуулагдлаа. Chrome эсвэл Safari-д буулгаарай'));
+    on('#nx', 'click', (e, b) => { if (REAL && tok()) rpc('seen', { _token: tok() }); S.set('notices', []); b.closest('.w').remove(); }); on('#ix', 'click', (e, b) => { S.set('iab', true); b.closest('.w').remove(); }); on('#ic', 'click', () => copy(location.href, 'Хуулагдлаа. Chrome эсвэл Safari-д буулгаарай'));
     $$('[data-r]').forEach(a => { if (a.dataset.r === k) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     if (p !== last && !q.b) scrollTo(0, back ? pos[posK] || 0 : 0); if (last !== null && p !== last) app.focus({ preventScroll: true }); last = p;
     timers.push(setInterval(() => $$('[data-until]').forEach(e => { e.textContent = left(+e.dataset.until - Date.now()); }), 1000));
     if (!reduce) { const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { const t = e.target; t.classList.add('vw'); $$('.pb', t).forEach(p => p.classList.add('pp')); io.unobserve(t); setTimeout(() => t.classList.remove('rv', 'vw'), 1300); } }), { rootMargin: '0px 0px -8% 0px' }); $$('.sec>h2,.sec>.sh,.gr>*,.rms>*,.pks>*,.tp li', app).forEach(el => { if (el.getBoundingClientRect().top < innerHeight * .92) return; el.classList.add('rv'); el.style.setProperty('--dl', [...el.parentNode.children].indexOf(el) % 5 * 60 + 'ms'); io.observe(el); }); obs.push(io); }
   }
   addEventListener('hashchange', nav);
-  addEventListener('storage', e => { if (e.key && e.key.startsWith('ktv_') && !/^\/(watch|login|admin)/.test(parse().p)) render(); });
+  addEventListener('storage', e => { if (e.key && e.key.startsWith(PFX) && !/^\/(watch|login|admin)/.test(parse().p)) render(); });
+  if (REAL) { root.classList.add('real'); const fp = $('.ft p'); if (fp) { if (API.on) fp.remove(); else fp.innerHTML = 'Туршилтын горим: төлбөр жинхэнээр орно. <a href="?real=0" class="lk">Демо руу буцах</a>'; } addEventListener('focus', () => sync()); document.addEventListener('visibilitychange', () => { if (!document.hidden && !/^\/pay\//.test(parse().p)) sync(); }); setTimeout(() => sync(true), 400); }
   const sc = () => $('.hd').classList.toggle('on', scrollY > 12); addEventListener('scroll', sc, { passive: true }); sc();
   addEventListener('keydown', e => { if (e.key === '/' && !dlg.open && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { e.preventDefault(); search(); } });
 
