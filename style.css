@@ -313,7 +313,7 @@ dialog.sx{width:100%;max-width:none;height:100dvh;max-height:none;margin:0}dialo
 .dz{display:grid;place-items:center;text-align:center;gap:14px;padding:46px 24px;border:2px dashed var(--line2);border-radius:var(--R);corner-shape:squircle;background:var(--well);cursor:pointer;transition:background-color .2s,border-color .2s}.dz:hover,.dz.ov{border-color:var(--b1);background:var(--wellh)}.dz b{font-size:22px;letter-spacing:-.02em}.dz svg{width:44px;height:44px}
 .pgb{height:8px;border-radius:8px;background:var(--well);overflow:hidden;margin-top:16px}.pgb i{display:block;height:100%;background:linear-gradient(90deg,var(--b1),var(--b2));transform-origin:0 0;transition:transform .3s}
 .sws{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.sws button{width:44px;height:44px;border-radius:50%;border:3px solid var(--line2)}.sws button[aria-pressed=true]{border-color:var(--room);outline:3px solid var(--ink);outline-offset:3px}
-textarea.in{height:110px;padding:14px 18px;font-size:17px;font-weight:500;line-height:1.45;resize:vertical}select.in{appearance:none;-webkit-appearance:none}select.in option{color:#111;background:#fff}
+textarea.in{font-family:inherit;height:110px;padding:14px 18px;font-size:17px;font-weight:500;line-height:1.45;resize:vertical}select.in{appearance:none;-webkit-appearance:none}select.in option{color:#111;background:#fff}
 .f2{display:grid;gap:0 18px}@media(min-width:620px){.f2{grid-template-columns:1fr 1fr}}
 .pl.po{aspect-ratio:9/16;max-height:calc(var(--vh) - 170px)}
 @media(max-width:959px){.ok>div+div .pb{margin-top:26px}}
@@ -363,3 +363,10 @@ textarea.in{height:110px;padding:14px 18px;font-size:17px;font-weight:500;line-h
 
 /* админд дээд цэсэнд Админ товч гарна. Утсан дээр VIP-ийн оронд */
 .hd-r .hadm[hidden]{display:none}.isad .hd-r .fmb{display:none}@media(max-width:559px){.isad .hd-r .vip{display:none}}
+
+/* багцын хуучин үнэ, олон гэр бүл багц, админ товчны тоо */
+.pk .tx s{display:block;font-size:17px;font-weight:640;margin:3px 0 -3px;opacity:.85}.fpz s{font-weight:620;color:var(--soft)}.fpz s{font-size:24px;margin:0}
+.fam .tg{display:inline-grid;place-items:center;height:29px;padding:0 12px;border-radius:99px;background:linear-gradient(100deg,#ffe680,#ff9f2e);color:#2a1600;font-size:14px;font-weight:750;margin-bottom:12px}
+.fpl{list-style:none;margin:26px 0 0;padding:0;max-width:520px}.fpl li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:16px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}.fpl small{display:block;color:var(--soft)}.fpl .fpz{margin:0}.fpl .fpz b{font-size:24px}.fpl .fpz s{font-size:15px}
+.hadm{position:relative}.hadm[data-n]:not([data-n=""])::after{content:attr(data-n);position:absolute;right:-5px;top:-6px;min-width:21px;height:21px;padding:0 6px;border-radius:99px;background:#FFC845;color:#241a00;font-size:12.5px;font-weight:780;display:grid;place-items:center}
+.adr{min-height:70vh}.ftc{grid-column:1/-1}.hd-r .fmb[hidden]{display:none}
