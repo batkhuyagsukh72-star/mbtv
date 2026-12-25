@@ -272,7 +272,7 @@
     ${cont.length ? `<section class="w sec"><h2>${wd('h_cont')}</h2>${row(cont, { prog: true })}</section>` : ''}
     ${fy.length > 4 ? `<section class="w sec" data-room="${fy[0].id}"><h2>${wd('h_for')}</h2>${row(fy)}</section>` : ''}
     ${nw.length ? `<section class="w sec" data-room="${nw[0].id}"><div class="sh"><h2>${wd('h_new')}</h2><a class="lk" href="#/movies">${wd('h_all')}</a></div><div class="gr t10">${nw.slice(0, 12).map(m => card(m)).join('')}</div></section>` : ''}
-    ${top.length > 4 ? `<section class="w sec" data-room="${t0.id}"><h2>${wd('h_top')}</h2>
+    ${top.length > 4 ? `<section class="w sec" data-room="${t0.id}"><h2>${RTOP || txs().h_top ? wd('h_top') : 'Эхний арав'}</h2>
       <div class="tp"><ol id="tp">${top.map((m, i) => `<li><a href="#/m/${m.id}" data-id="${m.id}"${i ? '' : ' class="on"'}><span class="rk n">${i + 1}</span><span class="im"><img src="${src(m, 'ps')}" alt="" loading="lazy" width="440" height="660"></span><span class="nm">${esc(T(m))}</span><span class="m n">${esc(m.g)}, ${money(m.p)}</span></a></li>`).join('')}</ol>
       <div class="pv" id="pv" aria-hidden="true">${screen(t0, { plain: true })}</div></div></section>` : ''}
     ${rooms.length > 1 ? `<section class="w sec" data-room="${rooms[0][1].id}"><div class="sh"><h2>${wd('h_gen')}</h2><button class="b s sm" type="button" data-pickme>${I.dice}${wd('h_pick')}</button></div><div class="rms">${rooms.map(([g, m, n]) => `<a class="rm" href="#/movies?g=${encodeURIComponent(g)}" data-id="${m.id}">${screen(m, { plain: true, z: phone.matches ? 1.24 : 1, in: `<span class="gn"><b class="h">${esc(g)}</b><span class="n">${n} кино</span></span>` })}</a>`).join('')}</div></section>` : ''}
