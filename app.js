@@ -888,7 +888,7 @@
     setInterval(fresh, 6e5); addEventListener('hashchange', () => { if (stale && !/^\/(watch|pay)/.test(parse().p)) location.reload(); });
     cat(); if (inApp() && !/^\/(pay|admin)/.test(parse().p)) { let c = ''; try { c = sessionStorage.getItem('mb_gd'); sessionStorage.setItem('mb_gd', '1'); } catch (e) {} if (!c) setTimeout(() => { if (!dlg.open && !/^\/(pay|login|watch)/.test(parse().p)) guide(); }, 5200); }
   }
-  let catAt = 0; async function cat() { if (Date.now() - catAt < 3e4) return; catAt = Date.now(); const c = await rpc('catalog', { _rev: REV }); if (c.error || c.same || !c.films) return; S.set('cat', c); applyCat(c); if (!dlg.open && !/^\/(watch|login|pay|admin)/.test(parse().p)) render(); else { head(); const g = $('#gw'), h = $('#ph'); if (g && h && !h.readOnly) g.hidden = !CFGS.google; } }
+  let catAt = 0; async function cat() { if (Date.now() - catAt < 3e4) return; catAt = Date.now(); const c = await rpc('catalog', { _rev: REV }); if (c.error || c.same || !c.films) return; S.set('cat', c); applyCat(c); if (!dlg.open && !/^\/(watch|login|pay|admin)/.test(parse().p)) render(); else { head(); $('#h18').hidden = parse().p === '/promo' || !adults().length; const g = $('#gw'), h = $('#ph'); if (g && h && !h.readOnly) g.hidden = !CFGS.google; } }
   const sc = () => $('.hd').classList.toggle('on', scrollY > 12); addEventListener('scroll', sc, { passive: true }); sc();
   addEventListener('keydown', e => { if (e.key === '/' && !dlg.open && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { e.preventDefault(); search(); } });
 
