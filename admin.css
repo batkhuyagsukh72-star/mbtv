@@ -81,3 +81,5 @@ dialog.adw{width:min(640px,calc(100% - 20px))}dialog.adw.wide{width:min(900px,ca
 @media(max-width:759px){.us .r small{display:none}.fb .in{flex:1 1 40%;min-width:0}.fb .b{flex:1 1 100%}.ax-a .b.sm{padding:0 14px;font-size:15px}.tile b{font-size:22px}}
 .mg a{position:relative}.mg em{position:absolute;right:-4px;top:-7px}
 #s5 .st-row{margin-top:16px;border-top:0;padding-bottom:0}
+#pv>h2{font-size:clamp(34px,4vw,58px);padding-top:40px}#pv>.sub{margin-top:12px}#pv .pks{margin-top:84px}#pv [data-ed],#pv [data-plan],#pv .fpz{cursor:pointer;border-radius:12px;outline:3px dashed transparent;outline-offset:6px;transition:outline-color .15s}#pv .b[data-ed]{border-radius:99px}@media(hover:hover){#pv [data-ed]:hover,#pv [data-plan]:hover,#pv .fpz:hover{outline-color:var(--b1)}}
+.pgh h2{font-size:24px}.xf{margin-top:12px}.xf .ht{margin-top:14px}
