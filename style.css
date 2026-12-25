@@ -362,7 +362,7 @@ textarea.in{font-family:inherit;height:110px;padding:14px 18px;font-size:17px;fo
 .fam+.ft{margin-top:0;border-top:0}@media(max-width:560px){.hd-r .fmb{display:none}}
 
 /* админд дээд цэсэнд Админ товч гарна. Утсан дээр VIP-ийн оронд */
-.hd-r .hadm[hidden]{display:none}.isad .hd-r .fmb{display:none}@media(max-width:559px){.isad .hd-r .vip{display:none}}
+.hd-r .hadm[hidden]{display:none}@media(max-width:999px){.isad .hd-r .fmb{display:none}}@media(max-width:559px){.isad .hd-r .vip{display:none}}
 
 /* багцын хуучин үнэ, олон гэр бүл багц, админ товчны тоо */
 .pk .tx s{display:block;font-size:17px;font-weight:640;margin:3px 0 -3px;opacity:.85}.fpz s{font-weight:620;color:var(--soft)}.fpz s{font-size:24px;margin:0}
@@ -371,3 +371,8 @@ textarea.in{font-family:inherit;height:110px;padding:14px 18px;font-size:17px;fo
 .hadm{position:relative}.hadm[data-n]:not([data-n=""])::after{content:attr(data-n);position:absolute;right:-5px;top:-6px;min-width:21px;height:21px;padding:0 6px;border-radius:99px;background:#FFC845;color:#241a00;font-size:12.5px;font-weight:780;display:grid;place-items:center}
 .adr{min-height:70vh}.ftc{grid-column:1/-1}.hd-r .fmb[hidden]{display:none}
 @media(min-width:1100px) and (max-width:1399px){.ch button{grid-template-columns:52px minmax(0,1fr);gap:9px}.ch b{font-size:13px}}
+/* нүүр хуудасны багцын товч */
+.hbs{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;margin-top:26px}.b.hb{height:auto;min-height:64px;padding:9px 14px;justify-content:flex-start;text-align:left;white-space:normal;border-radius:22px;corner-shape:squircle;gap:11px;min-width:0}.hb>svg{width:25px;height:25px}.hb>span{min-width:0}.hb b{display:block;font-size:16px;font-weight:760;line-height:1.15;overflow-wrap:anywhere}.hb small{display:block;font-size:14px;font-weight:640;margin-top:2px}.hb i{font-style:normal}
+@media(max-width:559px){.hb i{display:none}}@media(min-width:760px){.hbs{display:flex;margin-top:30px}.b.hb{min-width:290px;padding:13px 26px 13px 20px;gap:15px}.hb>svg{width:30px;height:30px}.hb b{font-size:19px}.hb small{font-size:15.5px}}
+/* утсан дээр хуруунд багтах хэмжээ */
+@media(max-width:899px){.ft nav{gap:0 22px}.ft nav a{display:inline-flex;align-items:center;min-height:44px}.hd .w>a:first-child,.ft .w>a:first-child{display:inline-flex;align-items:center;min-height:44px}.sh .lk,.st-row .lk{display:inline-flex;align-items:center;min-height:44px}.dots button{position:relative}.dots button::before{content:"";position:absolute;inset:-13px -2px}}
