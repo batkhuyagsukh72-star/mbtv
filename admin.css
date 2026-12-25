@@ -92,3 +92,5 @@ dialog.adw{width:min(640px,calc(100% - 20px))}dialog.adw.wide{width:min(900px,ca
 .cvw{display:grid;justify-items:center;text-align:center;gap:12px;padding:30px 0}.cvw .pgb{width:min(360px,100%);margin:0}.cvw h4{margin:6px 0 0!important}.cvp{padding:8px 0}.cvp .pks{margin-top:70px}.cvp .pk{width:100%!important;max-width:460px;margin:0 auto;pointer-events:none}
 .adw .pgh+.asc{margin-top:10px}.adw .fd+.st-row{margin-top:18px}
 @media(max-width:699px){.cvg{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 10px;max-height:none;overflow:visible}.cvg .pkc b{font-size:13.5px;line-height:1.25}.cvz{padding:18px 16px}}
+.cvf{padding:26px 22px 30px;border-radius:20px;display:grid;justify-items:center;margin-top:16px}#pv .fmd{cursor:pointer}
+.cvf .fmd{justify-self:center;margin:0}
