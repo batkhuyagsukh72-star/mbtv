@@ -869,6 +869,7 @@
     const v = S.get('plans', {}).vip || 0, n = Date.now(), u = user(), b = $('#vip');
     if (u && v > n) { b.href = '#/my'; b.innerHTML = 'VIP <span class="n">' + Math.ceil((v - n) / 864e5) + ' хоног</span>'; } else { b.href = '#/packages'; b.innerHTML = 'VIP болох'; }
     const a = $('#au'); a.href = u ? '#/my' : '#/login'; a.textContent = u ? 'Миний' : 'Нэвтрэх';
+    const ad = REAL && !!(u && u.admin); $('#hadm').hidden = !ad; root.classList.toggle('isad', ad);
   }
   const notes = () => {
     let h = ''; const n = user() ? S.get('notices', []) : [];

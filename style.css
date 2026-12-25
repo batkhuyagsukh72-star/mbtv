@@ -360,3 +360,6 @@ textarea.in{height:110px;padding:14px 18px;font-size:17px;font-weight:500;line-h
 .fmd .ph{left:7%;bottom:0;width:15.5%;height:48%;border-radius:17px}.fmd .ph img{border-width:5px;border-radius:17px}.fmd .b2{left:26%;bottom:5%}
 @media(min-width:900px){.fam .w{grid-template-columns:.85fr 1.15fr;padding-top:76px;padding-bottom:76px}.fmd{justify-self:end}}
 .fam+.ft{margin-top:0;border-top:0}@media(max-width:560px){.hd-r .fmb{display:none}}
+
+/* админд дээд цэсэнд Админ товч гарна. Утсан дээр VIP-ийн оронд */
+.hd-r .hadm[hidden]{display:none}.isad .hd-r .fmb{display:none}@media(max-width:559px){.isad .hd-r .vip{display:none}}
