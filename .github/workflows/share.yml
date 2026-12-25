@@ -1,0 +1,27 @@
+name: Хуваалцах зураг
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: share
+jobs:
+  share:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/share.mjs
+      - name: Нийтлэх
+        run: |
+          git add -A k
+          git diff --cached --quiet && exit 0
+          git config user.name "mbtv-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git commit -m "Хуваалцах зураг шинэчлэв"
+          git pull --rebase -q
+          git push
