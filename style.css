@@ -185,7 +185,7 @@ h2{font-size:clamp(28px,3.5vw,54px)}h3{font-size:clamp(21px,1.9vw,27px);letter-s
 /* 18+ хаалга */
 .dr{margin-top:var(--gap);background:#0b0506;overflow:hidden}
 .dr .w{display:grid;gap:34px;align-items:center;padding-top:64px;padding-bottom:0}
-.dr .sub{margin-bottom:26px}
+.dr .sub{margin-bottom:0}.xp{list-style:none;padding:0;margin:26px 0;display:flex;flex-wrap:wrap;gap:12px 40px}.xp li{display:grid;gap:2px}.xp span{color:var(--soft)}.xp b{font-size:26px;font-weight:800;letter-spacing:-.02em}
 .dw{position:relative;height:340px;width:min(300px,76vw);justify-self:center;perspective:900px;align-self:end}
 .dw .bx1{position:absolute;inset:0;overflow:hidden;background:radial-gradient(120% 80% at 50% 100%,#ff3b50,#7c0a18 60%,#2a0309)}
 .dw .bx1 img{position:absolute;bottom:-34%;left:60%;height:128%;width:auto;max-width:none;transform:translateX(-50%)}
