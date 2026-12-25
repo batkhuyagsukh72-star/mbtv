@@ -80,3 +80,4 @@ dialog.adw{width:min(640px,calc(100% - 20px))}dialog.adw.wide{width:min(900px,ca
 .acd form>.b,.adw form>.b{margin-top:18px}.acd>.st-row:first-of-type{margin-top:8px}.acd h2+.st-row,.acd h2+label.st-row{border-top:0}#gk{margin-bottom:14px}.vis small{white-space:nowrap}
 @media(max-width:759px){.us .r small{display:none}.fb .in{flex:1 1 40%;min-width:0}.fb .b{flex:1 1 100%}.ax-a .b.sm{padding:0 14px;font-size:15px}.tile b{font-size:22px}}
 .mg a{position:relative}.mg em{position:absolute;right:-4px;top:-7px}
+#s5 .st-row{margin-top:16px;border-top:0;padding-bottom:0}
