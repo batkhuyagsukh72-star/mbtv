@@ -406,6 +406,7 @@
   }
   const KP = {};
   function bindMovie(id) {
+    { const m = film(id); if (m && !m.off && !m.x) track('ViewContent', { content_ids: [String(m.id)], content_name: T(m), content_type: 'product', value: m.p, currency: 'MNT' }); }
     if (REAL && !(id in KP)) { KP[id] = 0; fetch('k/' + id + '.html', { method: 'HEAD' }).then(x => { KP[id] = x.ok ? 1 : 0; }).catch(() => {}); }
     const m = film(id); if (m) light(m); if (m && !m.x) S.set('looked', [m.id, ...S.get('looked', []).filter(x => x !== m.id)].slice(0, 12)); const tv = $('#tv');
     on('[data-rem]', 'click', async () => { if (!user()) { toast('Эхлээд нэвтэрнэ үү'); return go('#/login?next=/m/' + id); } const l = S.get('remind', []), h = l.includes(m.id); if (REAL) { const x = await rpc('remind', { _token: tok(), _film: m.id, _on: !h }); if (x.error) return toast(x.error); } S.set('remind', h ? l.filter(x => x !== m.id) : [m.id, ...l]); $$('[data-rem]').forEach(b => { b.setAttribute('aria-pressed', String(!h)); b.textContent = h ? 'Гарахаар нь сануул' : 'Сануулна'; }); toast(h ? 'Сануулахаа болилоо' : 'Гармагц танд мэдэгдэнэ'); });
