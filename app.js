@@ -508,7 +508,7 @@
 
   /* Google: хуудас бүтнээрээ Google руу шилжиж, баталгаатай хариутай буцаж ирнэ. Фэйсбүүк дотор Google өөрөө хаадаг */
   function google(next) {
-    if (inApp()) { const u = location.href.split('#')[0] + '#/login' + (next ? '?next=' + encodeURIComponent(next) : ''); if (/Android/i.test(UA)) return outside(u); return guide('Фэйсбүүк, Мессенжер дотор Google-ээр нэвтрэх боломжгүй. Утасны дугаараараа ороорой, эсвэл сайтаа Safari-д нээнэ үү.'); }
+    if (inApp()) { const u = location.origin + '/' + (PG() === '2' ? '?p=2' : '') + '#/login' + (next ? '?next=' + encodeURIComponent(next) : ''); if (/Android/i.test(UA)) return outside(u); return guide('Фэйсбүүк, Мессенжер дотор Google-ээр нэвтрэх боломжгүй. Утасны дугаараараа ороорой, эсвэл сайтаа Safari-д нээнэ үү.'); }
     const n = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join(''); try { sessionStorage.setItem('mb_g', JSON.stringify([n, next || '', S.get('want', null)])); } catch (e) {} S.set('gn', [n, next || '', S.get('want', null)]);
     location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: CFGS.google, redirect_uri: location.origin + '/', response_type: 'id_token', scope: 'openid email profile', nonce: n, state: n.slice(0, 12), prompt: 'select_account' });
   }
@@ -525,8 +525,11 @@
     on('#gdc', 'click', () => outside(location.href)); on('#gdl', 'click', () => copy(location.href, 'Хуулагдлаа. Chrome эсвэл Safari-д буулгаарай'));
   }
   /* Meta Pixel: тохиргоонд дугаар нь орсон үед л ажиллана */
-  function track(n, v, id) { const px = REAL && CFGS.pixel; if (!px || /^\/admin/.test(parse().p)) return; if (!window.fbq) { const f = window.fbq = function () { f.callMethod ? f.callMethod.apply(f, arguments) : f.queue.push(arguments); }; f.push = f; f.loaded = true; f.version = '2.0'; f.queue = []; window._fbq = f; const e = document.createElement('script'); e.async = true; e.src = 'https://connect.facebook.net/en_US/fbevents.js'; document.head.append(e); window.fbq('init', String(px)); } window.fbq('track', n, v || {}, id ? { eventID: id } : undefined); }
-  const adIds = () => { const g = k => (document.cookie.split('; ').find(c => c.startsWith(k + '=')) || '').slice(k.length + 1); let c = g('_fbc'); if (!c) { const i = S.get('fbclid', ''); if (i) c = 'fb.1.' + Date.now() + '.' + i; } return { fbp: g('_fbp'), fbc: c, ua: UA }; };
+  /* аль фэйсбүүк хуудаснаас ирсэн: mbtv.mn (1), mbtv.mn/?p=2 (2). Сүүлд дарсан холбоос нь тооцогдоно */
+  if (REAL) { const p = new URLSearchParams(location.search).get('p'); if (p === '1' || p === '2') S.set('pg', p); }
+  const PG = () => S.get('pg', '1') === '2' ? '2' : '1';
+  function track(n, v, id) { const px = REAL && (PG() === '2' && CFGS.pixel2 || CFGS.pixel); if (!px || /^\/admin/.test(parse().p)) return; if (!window.fbq) { const f = window.fbq = function () { f.callMethod ? f.callMethod.apply(f, arguments) : f.queue.push(arguments); }; f.push = f; f.loaded = true; f.version = '2.0'; f.queue = []; window._fbq = f; const e = document.createElement('script'); e.async = true; e.src = 'https://connect.facebook.net/en_US/fbevents.js'; document.head.append(e); window.fbq('init', String(px)); } window.fbq('track', n, v || {}, id ? { eventID: id } : undefined); }
+  const adIds = () => { const g = k => (document.cookie.split('; ').find(c => c.startsWith(k + '=')) || '').slice(k.length + 1); let c = g('_fbc'); if (!c) { const i = S.get('fbclid', ''); if (i) c = 'fb.1.' + Date.now() + '.' + i; } return { fbp: g('_fbp'), fbc: c, ua: UA, p: PG() }; };
   if (REAL) { const i = new URLSearchParams(location.search).get('fbclid'); if (i) S.set('fbclid', i); }
 
   /* ---------- захиалга, төлбөр ---------- */
