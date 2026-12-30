@@ -152,7 +152,8 @@
   const TAB = /X11/.test(UA) && !/CrOS/.test(UA) && navigator.maxTouchPoints > 1;
   let PC = !TVS.test(UA) && !TAB && (/Windows NT|CrOS|X11/.test(UA) || (/Macintosh/.test(UA) && (navigator.maxTouchPoints < 2 || /Chrome\//.test(UA))));
   const pcOnly = () => REAL && PC && !(user() || {}).admin;
-  const pcNote = () => pcOnly() ? '<p class="pcn">Киног хуулахаас хамгаалж компьютер дээр тоглуулдаггүй. Төлбөрөө энд төлөөд утас, таблет эсвэл зурагтын хөтчөөр үзнэ.</p>' : '';
+  const pcNote = () => pcOnly() ? '<p class="pcn">Киног хуулахаас хамгаалж компьютер дээр тоглуулдаггүй. Төлбөрөө энд төлөөд утас, таблет эсвэл зурагтын хөтчөөр үзнэ. <button class="lk" type="button" data-phone>Утсаар үзэх заавар</button></p>' : '';
+  const phoneUrl = h => location.origin + '/' + (PG() === '2' ? '?p=2' : '') + h;
   const DEV = { _fp: FP, _label: (/iPhone/.test(UA) ? 'iPhone' : /iPad/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1 && !/Chrome\//.test(UA)) ? 'iPad' : TVS.test(UA) ? 'Зурагт' : /Android/.test(UA) ? 'Android' : TAB ? 'Таблет' : /Windows/.test(UA) ? 'Windows' : /Mac OS X/.test(UA) ? 'Mac' : /X11|CrOS/.test(UA) ? 'Linux' : 'Төхөөрөмж') + ', ' + (/FBAN|FBAV|Messenger/.test(UA) ? 'Facebook' : /Edg\//.test(UA) ? 'Edge' : /CriOS|Chrome\//.test(UA) ? 'Chrome' : /FxiOS|Firefox\//.test(UA) ? 'Firefox' : /Safari\//.test(UA) ? 'Safari' : 'хөтөч') };
   const conv = o => Object.assign({}, o, { ref: o.kind === 'rent' ? +o.ref : o.ref, method: 'qpay', uid: (S.get('user', {}) || {}).id });
   /* мэдэгдлийн бүртгэлийг нэвтэрсэн хүнтэй нь холбоно, гарахад салгана */
@@ -442,7 +443,7 @@
     ${famBox()}
     ${X18 ? `<section class="w sec" id="b18"><h2>18+ багц</h2><p class="sub">Зөвхөн насанд хүрэгчдийн кино. VIP багцад ордоггүй, тусдаа төлнө. ${adults().length ? 'Хугацаандаа 18+ бүх киног хязгааргүй үзнэ.' : '18+ кино удахгүй орно.'}</p>${packs('adult')}</section>` : ''}
     <section class="w sec"><h2>Асуулт, хариулт</h2><div style="margin-top:22px;max-width:860px">${faq(FAQ().slice(0, 4))}</div></section>`;
-  const help = () => `<section class="w pg"><h1>Тусламж</h1><div style="margin-top:30px;max-width:860px">${faq(FAQ())}</div><div class="go" style="margin-top:34px"><button class="b" type="button" data-msg>Фэйсбүүкээр бичих</button></div></section>`;
+  const help = () => `<section class="w pg"><h1>Тусламж</h1><div class="how"><h2>Киногоо яаж үзэх вэ</h2><ol><li>Утасныхаа <b>Chrome</b> эсвэл <b>Safari</b> дээр mbtv.mn нээнэ</li><li>Төлбөр төлсөн дугаар, имэйлээрээ нэвтэрнэ</li><li>Киногоо сонгоод үзнэ</li></ol><p>Хуулахаас хамгаалсан тул компьютер дээр кино тоглохгүй. Компьютер дээр байгаа бол доорх зааврыг нээгээд, гарсан кодыг утсаараа уншуулна.</p>${PC ? '<button class="b s" type="button" data-phone>Утсаар үзэх заавар</button>' : ''}</div><div style="margin-top:44px;max-width:860px">${faq(FAQ())}</div><div class="go" style="margin-top:34px"><button class="b" type="button" data-msg>Фэйсбүүкээр бичих</button></div></section>`;
 
   /* ---------- 18+ ---------- */
   function gate(next) {
@@ -664,7 +665,7 @@
       <section class="w sec"><h2>Дараа нь юу үзэх вэ</h2>${row(nx)}</section>`;
   }
   function bindWatch(id) {
-    const m = film(id); if (m) light(m, true); bindGate(); const pq = $('#pcq'); if (pq) qrLoad().then(() => { pq.innerHTML = qrSvg(location.origin + '/#/watch/' + id, 'Киноны холбоосын QR код'); }).catch(() => { pq.innerHTML = '<p style="color:#111;font-weight:700">mbtv.mn</p>'; }); const pl = $('#pl'); if (!pl) return; if (REAL) return watchReal(id, m, pl); const v = $('#vid'), bf = $('#bf'); v.addEventListener('waiting', () => { bf.hidden = false; }); ['playing', 'canplay', 'pause', 'error'].forEach(k => v.addEventListener(k, () => { bf.hidden = true; }));
+    const m = film(id); if (m) light(m, true); bindGate(); const pq = $('#pcq'); if (pq) qrLoad().then(() => { pq.innerHTML = qrSvg(phoneUrl('#/watch/' + id), 'Киноны холбоосын QR код'); }).catch(() => { pq.innerHTML = '<p style="color:#111;font-weight:700">mbtv.mn</p>'; }); const pl = $('#pl'); if (!pl) return; if (REAL) return watchReal(id, m, pl); const v = $('#vid'), bf = $('#bf'); v.addEventListener('waiting', () => { bf.hidden = false; }); ['playing', 'canplay', 'pause', 'error'].forEach(k => v.addEventListener(k, () => { bf.hidden = true; }));
     const fs = () => {
       const d = document; if (d.fullscreenElement || d.webkitFullscreenElement) return (d.exitFullscreen || d.webkitExitFullscreen).call(d);
       if (pl.classList.contains('fs')) return pl.classList.remove('fs');
@@ -918,6 +919,7 @@
     if (s) { const id = +s.dataset.save, l = S.get('save', []), has = l.includes(id); S.set('save', has ? l.filter(x => x !== id) : [id, ...l]); if (REAL && tok()) rpc('save', { _token: tok(), _film: id, _on: !has }); s.setAttribute('aria-pressed', String(!has)); if (s.dataset.l) s.innerHTML = has ? I.save + 'Дараа үзэх' : I.saved + 'Хадгалсан'; else { s.classList.toggle('on', !has); s.innerHTML = has ? I.save : I.saved; } toast(has ? 'Жагсаалтаас хаслаа' : '«Дараа үзэх»-д нэмлээ'); }
     if (h) { const m = film(h.dataset.share), url = location.origin + location.pathname + (KP[m.id] ? 'k/' + m.id + '.html' : '#/m/' + m.id); if (navigator.share && phone.matches) navigator.share({ title: T(m) + ', MBTV', url }).catch(() => {}); else copy(url, 'Холбоос хуулагдлаа'); }
     const th = e.target.closest('[data-theme]'); if (th) setTheme(th); if (e.target.closest('[data-pickme]')) pickMe();
+    if (e.target.closest('[data-phone]')) { e.preventDefault(); phoneGuide(); }
     if (e.target.closest('[data-search]')) { e.preventDefault(); search(); }
     if (e.target.closest('[data-msg]')) { if (REAL && CFGS.fb) window.open(CFGS.fb, '_blank', 'noopener'); else toast(REAL ? 'Фэйсбүүк хуудас удахгүй холбогдоно' : 'Бодит сайтад танай Фэйсбүүк хуудасны чат нээгдэнэ'); }
   });
@@ -943,8 +945,16 @@
     if (n.length) h += `<div class="w"><div class="nb sq" role="status"><p><b>Эрх нээгдлээ.</b> ${n.map(esc).join('; ')}</p><button class="ib" type="button" id="nx" aria-label="Мэдэгдэл хаах">${I.x}</button></div></div>`;
     if (REAL && user() && S.get('gw', 0)) h += `<div class="w"><div class="nb sq" role="status"><p><b>Танд бэлэг ирсэн байна.</b> Дугаараа SMS кодоор нэг удаа баталгаажуулаад авна.</p><button class="b sm" type="button" id="gwb">Авах</button></div></div>`;
     if (inApp() && !S.get('iab', false)) h += `<div class="w"><div class="nb sq" role="note"><div><b>Фэйсбүүк дотор нээгдсэн байна</b><p>Төлбөр, нэвтрэлт гацвал баруун дээд булангийн ••• дээр дараад «Browser дээр нээх»-ийг сонгоорой.</p><button class="lk" type="button" id="ic">Холбоос хуулах</button></div><button class="ib" type="button" id="ix" aria-label="Хаах">${I.x}</button></div></div>`;
+    if (pcOnly() && !/^\/(m|packages|pay|fam)/.test(parse().p) && !pcOff()) h += `<div class="w"><div class="nb sq pcb" role="note"><div><b>Кино утсаар гарна</b><p>Компьютер дээр тоглохгүй. Төлбөрөө эндээс төлж болно, киногоо утас, таблетаараа үзнэ.</p></div><button class="b sm" type="button" data-phone>Утсаар үзэх заавар</button><button class="ib" type="button" id="px" aria-label="Хаах">${I.x}</button></div></div>`;
     return h;
   };
+  const pcOff = () => { try { return sessionStorage.getItem('mb_pc') === '1'; } catch (e) { return false; } };
+  /* компьютерээр орсон хүнд: энэ хуудсыг утсандаа яаж нээх вэ */
+  function phoneGuide() {
+    const h = location.hash && location.hash !== '#/' ? location.hash : '';
+    openDlg(`<div class="gd pcd"><h3 id="dlgT">Утсаараа ингэж үзнэ</h3><div class="pcq"><div class="qr sq" id="phq"></div><ol><li>Утасныхаа <b>камераар</b> кодыг уншуулна</li><li><b>Төлбөр төлсөн дугаараараа</b> нэвтэрнэ</li><li>Киногоо сонгоод үзнэ</li></ol></div><p class="nt">Код уншихгүй бол утасныхаа Chrome эсвэл Safari дээр <b>mbtv.mn</b> гэж бичээд орно. Төлсөн эрх тань утсан дээр хэвээрээ гарна.</p><div class="go"><button class="b" type="button" data-close>Ойлголоо</button></div></div>`);
+    qrLoad().then(() => { const q = $('#phq'); if (q) q.innerHTML = qrSvg(phoneUrl(h), 'Энэ хуудсыг утсаар нээх QR код'); }).catch(() => { const q = $('#phq'); if (q) q.innerHTML = '<p style="color:#111;font-weight:700">mbtv.mn</p>'; });
+  }
   const parse = () => { const [p, s] = (location.hash.replace(/^#/, '') || '/').split('?'), q = {}; (s || '').split('&').forEach(x => { if (x) { const i = x.indexOf('='); q[decodeURIComponent(i < 0 ? x : x.slice(0, i))] = decodeURIComponent(i < 0 ? '' : x.slice(i + 1)); } }); return { p, q }; };
   let lastPv = null, wasPhone = phone.matches, timers = [], obs = [], keyH = null, last = null, lastH = null, posK = 0, posN = 0, hot = null; const pos = {};
   try { history.scrollRestoration = 'manual'; } catch (e) {}
@@ -987,7 +997,7 @@
     if (!curL) light(pic(CFG.page.help));
     $('.ft').classList.toggle('nm', !!app.querySelector('.dr'));
     bind();
-    on('#nx', 'click', (e, b) => { if (REAL && tok()) rpc('seen', { _token: tok() }); S.set('notices', []); b.closest('.w').remove(); }); on('#ix', 'click', (e, b) => { S.set('iab', true); b.closest('.w').remove(); }); on('#ic', 'click', () => copy(location.href, 'Хуулагдлаа. Chrome эсвэл Safari-д буулгаарай')); on('#gwb', 'click', () => { S.set('lastPhone', user().phone); S.set('setpin', true); rpc('logout', { _token: tok() }); leave(); go('#/login?next=/my'); });
+    on('#nx', 'click', (e, b) => { if (REAL && tok()) rpc('seen', { _token: tok() }); S.set('notices', []); b.closest('.w').remove(); }); on('#px', 'click', (e, b) => { try { sessionStorage.setItem('mb_pc', '1'); } catch (x) {} b.closest('.w').remove(); }); on('#ix', 'click', (e, b) => { S.set('iab', true); b.closest('.w').remove(); }); on('#ic', 'click', () => copy(location.href, 'Хуулагдлаа. Chrome эсвэл Safari-д буулгаарай')); on('#gwb', 'click', () => { S.set('lastPhone', user().phone); S.set('setpin', true); rpc('logout', { _token: tok() }); leave(); go('#/login?next=/my'); });
     $$('[data-r]').forEach(a => { if (a.dataset.r === k) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     if (p !== last && !q.b) scrollTo(0, back ? pos[posK] || 0 : 0); if (last !== null && p !== last) app.focus({ preventScroll: true }); last = p;
     timers.push(setInterval(() => $$('[data-until]').forEach(e => { e.textContent = left(+e.dataset.until - Date.now()); }), 1000));
@@ -1003,6 +1013,8 @@
     document.addEventListener('visibilitychange', async () => { if (document.hidden) { hid = Date.now(); return; } const away = Date.now() - hid; cat(); if (await fresh() && away > 6e4 && !/^\/(watch|pay|admin)/.test(parse().p) && !dlg.open) location.reload(); });
     setTimeout(ping, 4000); let pk = 0; setInterval(() => { if (!document.hidden || ++pk % 3 === 0) ping(); }, 3e4);
     setInterval(fresh, 6e5); addEventListener('hashchange', () => { if (stale && !/^\/(watch|pay)/.test(parse().p)) location.reload(); });
+    /* Фэйсбүүк зэрэг апп доторх цонх хамгаалалттай (DRM) кино тоглуулж чаддаг эсэхийг нэг удаа тоолно. Хувийн мэдээлэл явахгүй */
+    if (REAL && inApp() && !S.get('dq', 0)) setTimeout(() => { S.set('dq', 1); const c = document.createElement('script'); c.src = 'lib/drm.js?v=1'; c.onload = () => window.DRM.test().catch(() => 'no').then(r => fetch(API.url + '/rest/v1/rpc/drm_probe', { method: 'POST', headers: { apikey: API.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ _site: 'mbtv', _b: window.DRM.b, _r: r }) })).catch(() => {}); document.head.append(c); }, 9000);
     cat(); if (inApp() && !/^\/(pay|admin)/.test(parse().p)) { let c = ''; try { c = sessionStorage.getItem('mb_gd'); sessionStorage.setItem('mb_gd', '1'); } catch (e) {} if (!c) setTimeout(() => { if (!dlg.open && !/^\/(pay|login|watch)/.test(parse().p)) guide(); }, 5200); }
   }
   let catAt = 0, catP = null, up = false; const cat = () => { if (Date.now() - catAt < 3e4) return catP; catAt = Date.now(); return catP = cat1(); };
