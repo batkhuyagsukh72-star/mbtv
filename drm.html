@@ -1,7 +1,7 @@
 <!doctype html><html lang="mn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Шалгалт, MBTV</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#2b0a1c;color:#fff;font:600 19px/1.5 system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}h1{font-size:34px;line-height:1.15;margin:0 0 14px}p{margin:8px 0;opacity:.88}b{color:#ffc08a}</style></head>
 <body><main><h1 id="h">Шалгаж байна…</h1><p id="t">10 секунд орчим хүлээгээрэй.</p><p id="b" style="font-size:15px"></p></main>
-<script src="api.js"></script><script src="lib/drm.js?v=1"></script>
+<script src="api.js"></script><script src="lib/drm.js?v=2"></script>
 <script>
 const N={fb:'Facebook',msgr:'Messenger',ig:'Instagram',wv:'Апп доторх цонх',chrome:'Chrome',safari:'Safari',samsung:'Samsung Internet',app:'MME апп',other:'Бусад'},O={a:'Android',i:'iPhone',o:'Компьютер'};
 DRM.test().catch(()=>'no').then(async r=>{const ok=r==='yes';const h=document.getElementById('h'),t=document.getElementById('t'),b=document.getElementById('b');h.textContent=ok?'✅ Кино гарна':'❌ Кино гарахгүй';t.innerHTML=ok?'Энэ цонхонд хамгаалалттай кино тоглох боломжтой.':'Энэ цонхонд хамгаалалттай кино тоглохгүй. <b>Chrome эсвэл Safari</b>-гаар нээх хэрэгтэй.';b.textContent=O[DRM.os]+' · '+N[DRM.kind]+' · '+r;

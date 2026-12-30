@@ -142,6 +142,8 @@
   const setTok = t => { if (t) S.set('tok', t); else S.del('tok'); try { document.cookie = 'mb_t=' + (t || '') + '; path=/; max-age=' + (t ? 34560000 : 0) + '; samesite=lax' + (location.protocol === 'https:' ? '; secure' : ''); } catch (e) {} };
   const tok = () => S.get('tok', ''), PAYS = {};
   if (REAL && !tok() && ck()) S.set('tok', ck());
+  /* Фэйсбүүкээс Chrome, Safari руу шилжихэд нэвтрэлт нь дагаж ирнэ: нэг удаагийн, 5 минутын код. Хаягнаас тэр дор нь арилгана */
+  let HC = ''; if (REAL) { const q = new URLSearchParams(location.search), h = q.get('h'); if (h !== null) { if (/^[0-9a-f]{48}$/.test(h)) HC = h; q.delete('h'); const s = q.toString(); history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + location.hash); } }
   /* нэг утас Фэйсбүүк, Chrome, Safari-аас орсон ч нэг төхөөрөмж гэж тооцогдоно */
   const UA = navigator.userAgent || '';
   const FP = (() => { const os = ((UA.match(/\(([^)]+)\)/) || [])[1] || '').replace(/;\s*wv\b/, '').replace(/\s*Build\/.*$/, ''); let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {} const q = [os, screen.width, screen.height, window.devicePixelRatio, tz, (navigator.language || '').slice(0, 2), navigator.hardwareConcurrency || '', navigator.maxTouchPoints || ''].join('|'); let a = 0x811c9dc5, b = 0x01000193; for (let i = 0; i < q.length; i++) { const c = q.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = Math.imul(b ^ c, 2246822507) >>> 0; } return 'fp-' + a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0'); })();
@@ -168,7 +170,7 @@
   let syncAt = 0;
   /* серверээс эрх, захиалгаа шинэчилнэ. Апп-аас буцаж ирэхэд ч ажиллана */
   const sync = async force => {
-    if (!REAL || !tok() || (!force && Date.now() - syncAt < 2e4)) return; syncAt = Date.now();
+    if (!REAL || HC || !tok() || (!force && Date.now() - syncAt < 2e4)) return; syncAt = Date.now();
     const sig = () => JSON.stringify(['rent', 'plans', 'notices', 'user'].map(k => S.get(k, null)).concat(S.get('orders', []).map(o => o.code + o.status))), a = sig(), m = await rpc('me', { _token: tok() });
     if (m.auth) return render(); if (m.error) return; take(m); head(); if (FULL) full(); if (sig() !== a && !dlg.open && !/^\/(watch|login)/.test(parse().p)) render();
   };
@@ -711,12 +713,26 @@
     const run = o => { try { const r = o.method === 'pause' ? p.pause() : o.method === 'play' ? p.play() : o.method === 'setCurrentTime' ? p.seekTo(o.value) : null; if (r && r.catch) r.catch(() => {}); } catch (e) {} };
     kineApi().then(k => k.create(i, { url, size: { width: '100%', height: '100%' }, behavior: { autoPlay: true, playsInline: true, localStorage: false, fullscreenFallback: 'pseudo' }, settings: { title }, ui: { watermark: { text: mark, mode: 'random', scale: .35 } } })).then(q => {
       p = q; if (!h.isConnected) return p.destroy && p.destroy(); const E = p.Events, len = () => Promise.resolve(p.getDuration()).then(v => { if (v) dur = v; }).catch(() => {}); cb.ready(); len();
-      p.on(E.Play, () => { cb.state(true); len(); }); p.on(E.Pause, () => cb.state(false)); p.on(E.Ended, () => { cb.state(false); cb.done(); }); p.on(E.TimeUpdate, e => { cb.state(true); cb.tick({ seconds: e.data && e.data.currentTime || 0, duration: dur }); }); p.on(E.FullscreenChange, e => cb.fs(!!(e.data && e.data.isFullscreen)));
+      p.on(E.Play, () => { cb.state(true); len(); }); p.on(E.Pause, () => cb.state(false)); if (E.Error) p.on(E.Error, () => cb.fail && cb.fail()); p.on(E.Ended, () => { cb.state(false); cb.done(); }); p.on(E.TimeUpdate, e => { cb.state(true); cb.tick({ seconds: e.data && e.data.currentTime || 0, duration: dur }); }); p.on(E.FullscreenChange, e => cb.fs(!!(e.data && e.data.isFullscreen)));
       wait.splice(0).forEach(run);
     }).catch(() => { if (!h.isConnected) return; const f = document.createElement('iframe'); f.src = url + (url.includes('?') ? '&' : '?') + 'watermark=' + encodeURIComponent(mark); f.title = title; f.allow = 'autoplay; fullscreen; encrypted-media'; f.allowFullscreen = true; h.replaceChildren(f); cb.ready(); });
     return o => { if (o === 'end') { try { if (p) Promise.resolve(p.destroy()).catch(() => {}); } catch (e) {} } else if (p) run(o); else wait.push(o); };
   }
 
+  /* хамгаалалттай (DRM) кино Фэйсбүүк, Мессенжер доторх цонхонд тоглохгүй: тоглох эсэхийг шалгаад, болохгүй бол Chrome эсвэл Safari руу нэг товчоор шилжүүлнэ */
+  let HERE = false, DBAD = null;
+  const drmBad = () => DBAD || (DBAD = new Promise(ok => { const go1 = () => { const t = setTimeout(() => ok(inApp()), 7000); (inApp() ? window.DRM.test() : window.DRM.quick()).catch(() => 'no').then(r => { clearTimeout(t); ok(r !== 'yes'); }); }; if (window.DRM && window.DRM.quick) return go1(); const c = document.createElement('script'); c.src = 'lib/drm.js?v=2'; c.onload = go1; c.onerror = () => { DBAD = null; ok(inApp()); }; document.head.append(c); }));
+  function outBox(id, m, pl) {
+    const a = /Android/i.test(UA), i = /iPhone|iPad|iPod/i.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), n = i ? 'Safari' : 'Chrome', ia = inApp(), h = '#/watch/' + id, c = document.createElement('div'); let code = '', tm = 0;
+    c.className = 'ox'; c.innerHTML = `<div class="im sq">${screen(m, { plain: true })}</div><div><h2>Киногоо ${n} дээр үзнэ</h2><p>${ia ? 'Хуулахаас хамгаалсан кино Фэйсбүүк, Мессенжер дотор тоглохгүй. Доорх товчийг дарахад кино тань шууд нээгдэнэ.' : 'Энэ хөтөч хамгаалалттай кино тоглуулдаггүй. Нууц (incognito) цонх бол хаагаад энгийн ' + n + '-оор нээгээрэй.'}</p><button class="b big" type="button" id="oxg">${n} дээр нээх</button>${ia ? `<p class="oxs">Товч ажиллахгүй бол:</p><ol><li>Дэлгэцийн баруун дээд <b>•••</b> дээр дарна</li><li><b>${a ? 'Open in Chrome' : 'Open in external browser'}</b> сонгоно</li></ol>` : ''}<p class="nt">Төлсөн эрх тань хэвээрээ.${ia ? '' : ' Төлбөр төлсөн дугаараараа нэвтэрнэ.'} <button class="lk" type="button" id="oxh">Энд тоглуулж үзэх</button></p></div>`;
+    pl.replaceWith(c); const w = $('#wn'); if (w) w.innerHTML = '';
+    const url = k => { const q = [PG() === '2' && 'p=2', k && 'h=' + k].filter(Boolean).join('&'); return location.origin + '/' + (q ? '?' + q : '') + h; }, clean = () => { if (/[?&]h=/.test(location.search)) history.replaceState(null, '', '/' + (PG() === '2' ? '?p=2' : '') + location.hash); };
+    /* код 5 минут хүчинтэй тул хуудас нээлттэй байхад шинэчилнэ. iPhone дээр ••• цэсээр гарахад ч нэвтрэлт нь дагана */
+    const load = async () => { if (!c.isConnected || !tok()) return; const x = await rpc('handoff', { _token: tok() }); if (!c.isConnected) return; code = x.code || ''; if (code && i && ia) history.replaceState(null, '', url(code)); };
+    load(); tm = setInterval(load, 24e4); obs.push({ disconnect: () => { clearInterval(tm); clean(); } });
+    on('#oxg', 'click', () => { const u = url(code); if (a) { const x = new URL(u); location.href = `intent://${x.host}${x.pathname}${x.search}${x.hash}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url(''))};end`; } else if (i) location.href = 'x-safari-' + u; else copy(url(''), 'Холбоос хуулагдлаа'); });
+    on('#oxh', 'click', () => { HERE = true; clean(); render(); });
+  }
   async function watchReal(id, m, pl) {
     const fs = () => { const d = document; if (d.fullscreenElement || d.webkitFullscreenElement) return (d.exitFullscreen || d.webkitExitFullscreen).call(d); if (pl.classList.contains('fs')) return pl.classList.remove('fs'); const r = pl.requestFullscreen || pl.webkitRequestFullscreen; if (r) { try { const p = r.call(pl); if (p && p.catch) p.catch(() => pl.classList.add('fs')); } catch (e) { pl.classList.add('fs'); } } else pl.classList.add('fs'); };
     on('#fsb', 'click', fs); pl.addEventListener('contextmenu', e => e.preventDefault());
@@ -732,8 +748,9 @@
     const done = () => { const p = S.get('prog', {}); delete p[id]; S.set('prog', p); upNext(m, pl); };
     const tick = v => { if (!v || !v.duration) return; const p = S.get('prog', {}); if (!st) { st = true; if (sv && sv.t > 20 && sv.t < v.duration - 60 && v.seconds < 10) { say({ method: 'setCurrentTime', value: sv.t }); toast('Зогсоосон газраас үргэлжиллээ'); return; } } if (Date.now() - ls < 4000) return; ls = Date.now(); if (v.seconds > v.duration - 45) delete p[id]; else p[id] = { t: v.seconds, d: v.duration }; S.set('prog', p); cur = v; if (Date.now() - lp > 6e4 || !lp) send(); };
     if (/(^|\.)kinescope\.io$/.test(new URL(x.video).hostname)) {
+      if (!HERE && await drmBad()) { if (pl.isConnected) outBox(id, m, pl); return; } if (!pl.isConnected) return;
       const h = document.createElement('div'); h.className = 'kinp'; pl.prepend(h); const u = user() || {};
-      say = kine(h, x.video, (u.phone || u.email || '') + '  ' + (u.id || ''), T(m), { tick, done, ready: drop, state: v => { on1 = v; }, fs: v => { if (!document.fullscreenElement) pl.classList.toggle('fs', v); } }); guard(pl, h, say, () => on1);
+      say = kine(h, x.video, (u.phone || u.email || '') + '  ' + (u.id || ''), T(m), { tick, done, ready: drop, fail: () => { if (!st && !HERE && pl.isConnected) outBox(id, m, pl); }, state: v => { on1 = v; }, fs: v => { if (!document.fullscreenElement) pl.classList.toggle('fs', v); } }); guard(pl, h, say, () => on1);
       addEventListener('pagehide', send); obs.push({ disconnect: () => { removeEventListener('pagehide', send); send(); say('end'); } }); return;
     }
     const f = document.createElement('iframe'); f.src = x.video + (x.video.includes('?') ? '&' : '?') + 'autoplay=true&preload=true&playsinline=true&disableIosPlayer=true&chromecast=false&disableAirPlay=true'; f.title = T(m); f.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture'; f.allowFullscreen = true; f.id = 'vid'; f.addEventListener('load', drop); pl.prepend(f);
@@ -1014,7 +1031,7 @@
     setTimeout(ping, 4000); let pk = 0; setInterval(() => { if (!document.hidden || ++pk % 3 === 0) ping(); }, 3e4);
     setInterval(fresh, 6e5); addEventListener('hashchange', () => { if (stale && !/^\/(watch|pay)/.test(parse().p)) location.reload(); });
     /* Фэйсбүүк зэрэг апп доторх цонх хамгаалалттай (DRM) кино тоглуулж чаддаг эсэхийг нэг удаа тоолно. Хувийн мэдээлэл явахгүй */
-    if (REAL && inApp() && !S.get('dq', 0)) setTimeout(() => { S.set('dq', 1); const c = document.createElement('script'); c.src = 'lib/drm.js?v=1'; c.onload = () => window.DRM.test().catch(() => 'no').then(r => fetch(API.url + '/rest/v1/rpc/drm_probe', { method: 'POST', headers: { apikey: API.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ _site: 'mbtv', _b: window.DRM.b, _r: r }) })).catch(() => {}); document.head.append(c); }, 9000);
+    if (REAL && inApp() && !S.get('dq', 0)) setTimeout(() => { S.set('dq', 1); const c = document.createElement('script'); c.src = 'lib/drm.js?v=2'; c.onload = () => window.DRM.test().catch(() => 'no').then(r => fetch(API.url + '/rest/v1/rpc/drm_probe', { method: 'POST', headers: { apikey: API.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ _site: 'mbtv', _b: window.DRM.b, _r: r }) })).catch(() => {}); document.head.append(c); }, 9000);
     cat(); if (inApp() && !/^\/(pay|admin)/.test(parse().p)) { let c = ''; try { c = sessionStorage.getItem('mb_gd'); sessionStorage.setItem('mb_gd', '1'); } catch (e) {} if (!c) setTimeout(() => { if (!dlg.open && !/^\/(pay|login|watch)/.test(parse().p)) guide(); }, 5200); }
   }
   let catAt = 0, catP = null, up = false; const cat = () => { if (Date.now() - catAt < 3e4) return catP; catAt = Date.now(); return catP = cat1(); };
@@ -1026,7 +1043,8 @@
   /* ---------- эхлэл: зурагт асаж, ачаалал дуусмагц дотогш нь орно ---------- */
   const pw = $('#pw'); let seen = false; try { seen = sessionStorage.getItem('ktv_on') === '1'; sessionStorage.setItem('ktv_on', '1'); } catch (e) {}
   $$('.th').forEach(e => e.setAttribute('aria-label', TH === 'light' ? 'Харанхуй горим' : 'Гэрэлтэй горим')); root.dataset.t = TH;
-  const first = async () => { if (REAL && /(^#|&)(id_token|error)=/.test(location.hash)) await googleBack(); if (!got) { light(NIL[0]); $('#app').innerHTML = `<section class="w pg"><div class="qw">${LD('big')}</div></section>`; await cat(); } up = true; render(); };
+  const hand = async () => { const c = HC; if (!c) return; const x = await rpc('handoff_use', Object.assign({ _code: c }, DEV)); HC = ''; if (x.token) { ['orders', 'rent', 'plans', 'notices'].forEach(S.del); setTok(x.token); join(x.me); toast((x.me.user.phone || x.me.user.email || '') + ' бүртгэлээр нэвтэрлээ'); } else sync(true); };
+  const first = async () => { await hand(); if (REAL && /(^#|&)(id_token|error)=/.test(location.hash)) await googleBack(); if (!got) { light(NIL[0]); $('#app').innerHTML = `<section class="w pg"><div class="qw">${LD('big')}</div></section>`; await cat(); } up = true; render(); };
   if (seen || reduce) { pw.remove(); loadOwn().then(first, first); }
   else {
     const t0 = performance.now(), bar = $('.pw-b i', pw); let done = 0, all = 3, ok = false, out = false; root.classList.add('wait');
