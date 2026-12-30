@@ -145,6 +145,7 @@
   /* нэг утас Фэйсбүүк, Chrome, Safari-аас орсон ч нэг төхөөрөмж гэж тооцогдоно */
   const UA = navigator.userAgent || '';
   const FP = (() => { const os = ((UA.match(/\(([^)]+)\)/) || [])[1] || '').replace(/;\s*wv\b/, '').replace(/\s*Build\/.*$/, ''); let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {} const q = [os, screen.width, screen.height, window.devicePixelRatio, tz, (navigator.language || '').slice(0, 2), navigator.hardwareConcurrency || '', navigator.maxTouchPoints || ''].join('|'); let a = 0x811c9dc5, b = 0x01000193; for (let i = 0; i < q.length; i++) { const c = q.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = Math.imul(b ^ c, 2246822507) >>> 0; } return 'fp-' + a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0'); })();
+  const VID = v => /^[0-9a-f]{8}-[0-9a-f-]{27}$|kinescope\.io\/[A-Za-z0-9_/-]{8,}|mediadelivery\.net\/(embed|play)\//i.test(v);
   const TVS = /Web0S|Tizen|SMART-TV|SmartTV|HbbTV|BRAVIA|AFT[A-Z]|CrKey/i;
   /* компьютер дээр кино тоглохгүй, төлбөр төлж болно. Сервер мөн адил шалгадаг, админд нээлттэй */
   /* том Android таблет өөрийгөө «X11; Linux» гэж танилцуулдаг: мэдрэгчтэй бол таблет гэж үзнэ */
@@ -696,9 +697,23 @@
       if (!dead && ++n % 6 === 0 && marks.some(x => { const c = getComputedStyle(x); return !pl.contains(x) || c.display === 'none' || c.visibility !== 'visible' || +c.opacity < .15; })) kill();
     }, 300);
     /* тоглуулагчийн өөрийнх нь бүтэн дэлгэцэд усан тэмдэг харагдахгүй тул манай бүтэн дэлгэцээр солино */
-    const full = () => { if ((d.fullscreenElement || d.webkitFullscreenElement) === f) { const p = (d.exitFullscreen || d.webkitExitFullscreen).call(d); Promise.resolve(p).catch(() => {}).then(() => { if (!pl.classList.contains('fs')) pl.classList.add('fs'); }); } };
+    const full = () => { if (f.contains(d.fullscreenElement || d.webkitFullscreenElement || null)) { const p = (d.exitFullscreen || d.webkitExitFullscreen).call(d); Promise.resolve(p).catch(() => {}).then(() => { if (!pl.classList.contains('fs')) pl.classList.add('fs'); }); } };
     d.addEventListener('visibilitychange', vis); d.addEventListener('fullscreenchange', full); d.addEventListener('webkitfullscreenchange', full);
     timers.push(t); obs.push({ disconnect: () => { d.removeEventListener('visibilitychange', vis); d.removeEventListener('fullscreenchange', full); d.removeEventListener('webkitfullscreenchange', full); } });
+  }
+
+  /* Kinescope тоглуулагч: үзэгчийн дугаар, ID тоглуулагч дотроо бас гарна. Bunny-тай ижил командаар (say) удирдана */
+  let KA = null;
+  const kineApi = () => KA || (KA = new Promise((ok, no) => { const w = window; if (w.Kinescope && w.Kinescope.IframePlayer) return ok(w.Kinescope.IframePlayer); w.onKinescopeIframeAPIReady = ok; const c = document.createElement('script'); c.src = 'https://player.kinescope.io/latest/iframe.player.js'; c.onerror = () => { KA = null; no(new Error('kinescope')); }; document.head.append(c); setTimeout(() => no(new Error('timeout')), 12000); }));
+  function kine(h, url, mark, title, cb) {
+    const i = 'kp' + Date.now().toString(36); h.innerHTML = `<div id="${i}"></div>`; let p = null, dur = 0; const wait = [];
+    const run = o => { try { const r = o.method === 'pause' ? p.pause() : o.method === 'play' ? p.play() : o.method === 'setCurrentTime' ? p.seekTo(o.value) : null; if (r && r.catch) r.catch(() => {}); } catch (e) {} };
+    kineApi().then(k => k.create(i, { url, size: { width: '100%', height: '100%' }, behavior: { autoPlay: true, playsInline: true, localStorage: false, fullscreenFallback: 'pseudo' }, settings: { title }, ui: { watermark: { text: mark, mode: 'random', scale: .35 } } })).then(q => {
+      p = q; if (!h.isConnected) return p.destroy && p.destroy(); const E = p.Events, len = () => Promise.resolve(p.getDuration()).then(v => { if (v) dur = v; }).catch(() => {}); cb.ready(); len();
+      p.on(E.Play, () => { cb.state(true); len(); }); p.on(E.Pause, () => cb.state(false)); p.on(E.Ended, () => { cb.state(false); cb.done(); }); p.on(E.TimeUpdate, e => { cb.state(true); cb.tick({ seconds: e.data && e.data.currentTime || 0, duration: dur }); }); p.on(E.FullscreenChange, e => cb.fs(!!(e.data && e.data.isFullscreen)));
+      wait.splice(0).forEach(run);
+    }).catch(() => { if (!h.isConnected) return; const f = document.createElement('iframe'); f.src = url + (url.includes('?') ? '&' : '?') + 'watermark=' + encodeURIComponent(mark); f.title = title; f.allow = 'autoplay; fullscreen; encrypted-media'; f.allowFullscreen = true; h.replaceChildren(f); cb.ready(); });
+    return o => { if (o === 'end') { try { if (p) Promise.resolve(p.destroy()).catch(() => {}); } catch (e) {} } else if (p) run(o); else wait.push(o); };
   }
 
   async function watchReal(id, m, pl) {
@@ -709,15 +724,22 @@
     if (x.error === 'device') { take(x.me); wn.textContent = 'Нэг төхөөрөмжөө гаргасны дараа кино нээгдэнэ.'; return full(); }
     if (x.auth || /түрээслэх/.test(x.error || '')) { toast(x.error); sync(true); return go(x.auth ? '#/login?next=/watch/' + id : '#/m/' + id); }
     if (x.error || !x.video) { $('#bf').remove(); wn.innerHTML = x.error ? esc(x.error) + ' Таны эрх хэвээрээ. <button class="lk" type="button" id="ag2">Дахин ачаалах</button>' : 'Энэ киноны бичлэг хараахан ороогүй байна. Орсны дараа эндээс үзнэ.'; on('#ag2', 'click', render); return; }
-    const f = document.createElement('iframe'); f.src = x.video + (x.video.includes('?') ? '&' : '?') + 'autoplay=true&preload=true&playsinline=true&disableIosPlayer=true&chromecast=false&disableAirPlay=true'; f.title = T(m); f.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture'; f.allowFullscreen = true; f.id = 'vid'; f.addEventListener('load', () => { const b = $('#bf'); if (b) b.remove(); }); pl.prepend(f);
     wn.innerHTML = inApp() ? 'Видео гарахгүй бол <button class="lk" type="button" id="ob">Хөтөч дээр нээх</button>' : ''; on('#ob', 'click', () => guide());
-    /* player.js: үзсэн газрыг санаж, дараагийн удаа тэндээс үргэлжлүүлнэ */
-    const og = new URL(x.video).origin, say = o => { try { f.contentWindow.postMessage(JSON.stringify(Object.assign({ context: 'player.js', version: '0.0.12' }, o)), og); } catch (e) {} }; let ls = 0, st = false, lp = 0, cur = null, on1 = false; guard(pl, f, say, () => on1); const sv = S.get('prog', {})[id];
+    /* үзсэн газрыг санаж, дараагийн удаа тэндээс үргэлжлүүлнэ */
+    let ls = 0, st = false, lp = 0, cur = null, on1 = false, say = () => {}; const sv = S.get('prog', {})[id], drop = () => { const b = $('#bf'); if (b) b.remove(); };
     const send = () => { if (!cur) return; lp = Date.now(); fetch(API.url + '/rest/v1/rpc/mbtv_prog', { method: 'POST', keepalive: true, headers: { apikey: API.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ _token: tok(), _film: +id, _t: Math.round(cur.seconds), _d: Math.ceil(cur.duration) }) }).catch(() => {}); };
+    const done = () => { const p = S.get('prog', {}); delete p[id]; S.set('prog', p); upNext(m, pl); };
+    const tick = v => { if (!v || !v.duration) return; const p = S.get('prog', {}); if (!st) { st = true; if (sv && sv.t > 20 && sv.t < v.duration - 60 && v.seconds < 10) { say({ method: 'setCurrentTime', value: sv.t }); toast('Зогсоосон газраас үргэлжиллээ'); return; } } if (Date.now() - ls < 4000) return; ls = Date.now(); if (v.seconds > v.duration - 45) delete p[id]; else p[id] = { t: v.seconds, d: v.duration }; S.set('prog', p); cur = v; if (Date.now() - lp > 6e4 || !lp) send(); };
+    if (/(^|\.)kinescope\.io$/.test(new URL(x.video).hostname)) {
+      const h = document.createElement('div'); h.className = 'kinp'; pl.prepend(h); const u = user() || {};
+      say = kine(h, x.video, (u.phone || u.email || '') + '  ' + (u.id || ''), T(m), { tick, done, ready: drop, state: v => { on1 = v; }, fs: v => { if (!document.fullscreenElement) pl.classList.toggle('fs', v); } }); guard(pl, h, say, () => on1);
+      addEventListener('pagehide', send); obs.push({ disconnect: () => { removeEventListener('pagehide', send); send(); say('end'); } }); return;
+    }
+    const f = document.createElement('iframe'); f.src = x.video + (x.video.includes('?') ? '&' : '?') + 'autoplay=true&preload=true&playsinline=true&disableIosPlayer=true&chromecast=false&disableAirPlay=true'; f.title = T(m); f.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture'; f.allowFullscreen = true; f.id = 'vid'; f.addEventListener('load', drop); pl.prepend(f);
+    const og = new URL(x.video).origin; say = o => { try { f.contentWindow.postMessage(JSON.stringify(Object.assign({ context: 'player.js', version: '0.0.12' }, o)), og); } catch (e) {} }; guard(pl, f, say, () => on1);
     const msg = e => { if (e.origin !== og || e.source !== f.contentWindow) return; let d = e.data; try { if (typeof d === 'string') d = JSON.parse(d); } catch (x) { return; } if (!d || d.context !== 'player.js') return; if (d.event === 'play' || d.event === 'timeupdate') on1 = true; if (d.event === 'pause') on1 = false;
       if (d.event === 'ready') { say({ method: 'addEventListener', value: 'timeupdate', listener: 't' }); say({ method: 'addEventListener', value: 'ended', listener: 'e' }); say({ method: 'addEventListener', value: 'play', listener: 'p' }); say({ method: 'addEventListener', value: 'pause', listener: 'q' }); }
-      const p = S.get('prog', {}); if (d.event === 'ended') { delete p[id]; S.set('prog', p); upNext(m, pl); }
-      if (d.event === 'timeupdate' && d.value && d.value.duration) { if (!st) { st = true; if (sv && sv.t > 20 && sv.t < d.value.duration - 60 && d.value.seconds < 10) { say({ method: 'setCurrentTime', value: sv.t }); toast('Зогсоосон газраас үргэлжиллээ'); return; } } if (Date.now() - ls < 4000) return; ls = Date.now(); if (d.value.seconds > d.value.duration - 45) delete p[id]; else p[id] = { t: d.value.seconds, d: d.value.duration }; S.set('prog', p); cur = d.value; if (Date.now() - lp > 6e4 || !lp) send(); } };
+      if (d.event === 'ended') done(); if (d.event === 'timeupdate') tick(d.value); };
     addEventListener('message', msg); addEventListener('pagehide', send); obs.push({ disconnect: () => { removeEventListener('message', msg); removeEventListener('pagehide', send); send(); } });
   }
 
@@ -810,7 +832,7 @@
       <div style="margin-top:22px"><label class="st-row"><span><b>Дүр хүрээнээс гарах</b><small>${d.L0 ? 'Толгой нь хүрээнээс дээш гарч 3D харагдана' : 'Энэ постер дээр толгойнууд захад тулж тайрагдсан тул хавтгай, цэвэрхэн гарна'}</small></span><input type="checkbox" class="sw" id="al"${m.L ? ' checked' : ''}${d.L0 ? '' : ' disabled'}></label>
       <label class="st-row"><span><b>Нүүр хуудасны дээр гаргах</b><small>Том дэлгэцэнд ээлжилж харагдана</small></span><input type="checkbox" class="sw" id="ah"${m.hero ? ' checked' : ''}></label>
       <label class="st-row"${X18 ? '' : ' hidden'}><span><b>18+ кино</b><small>Нүүр хуудас, хайлтад гарахгүй</small></span><input type="checkbox" class="sw" id="ax"${m.x ? ' checked' : ''}></label></div>
-      ${REAL ? `<div class="fd" id="vsb" hidden><label for="vs">Видео сонгох</label><select class="in" id="vs"></select></div><div class="f2"><div class="fd"><label for="av">Bunny Video ID</label><input class="in n" id="av" maxlength="200" placeholder="xxxxxxxx-xxxx-..." autocomplete="off" spellcheck="false" value="${esc(m.video || '')}"></div><div class="fd"><label for="ad">Үргэлжлэх хугацаа</label><input class="in" id="ad" maxlength="20" placeholder="1 ц 24 мин" value="${esc(m.d)}"></div></div><div class="fd"><span class="lb" id="tl">Баатар, түүх</span><div class="ft3" role="group" aria-labelledby="tl">${[...HEROES, ...STORIES].map(t => `<button type="button" data-tg="${t}" aria-pressed="${tags(m).includes(t)}">${t}</button>`).join('')}</div></div><label class="st-row"><span><b>Удахгүй гарах</b><small>Video ID-г нь дараа оруулна. «Удахгүй» хэсэгт гарч, хүссэн хүнд гармагц нь мэдэгдэнэ</small></span><input type="checkbox" class="sw" id="aw"${m.soon ? ' checked' : ''}></label><p class="nt">Video ID хоосон, «Удахгүй» унтраалттай бол кино нуугдсан хэвээр хадгалагдана.</p>` : ''}<p class="er" id="ae" aria-live="polite"></p><div class="go" style="margin-top:6px"><button class="b" type="button" id="aok">Нийтлэх</button><button class="b s" type="button" id="ano">Болих</button></div><p class="nt" id="qn"></p></div></div>
+      ${REAL ? `<div class="fd" id="vsb" hidden><label for="vs">Видео сонгох</label><select class="in" id="vs"></select></div><div class="f2"><div class="fd"><label for="av">Видео</label><input class="in n" id="av" maxlength="600" placeholder="Bunny ID эсвэл kinescope.io/…" autocomplete="off" spellcheck="false" value="${esc(m.video || '')}"></div><div class="fd"><label for="ad">Үргэлжлэх хугацаа</label><input class="in" id="ad" maxlength="20" placeholder="1 ц 24 мин" value="${esc(m.d)}"></div></div><div class="fd"><span class="lb" id="tl">Баатар, түүх</span><div class="ft3" role="group" aria-labelledby="tl">${[...HEROES, ...STORIES].map(t => `<button type="button" data-tg="${t}" aria-pressed="${tags(m).includes(t)}">${t}</button>`).join('')}</div></div><label class="st-row"><span><b>Удахгүй гарах</b><small>Video ID-г нь дараа оруулна. «Удахгүй» хэсэгт гарч, хүссэн хүнд гармагц нь мэдэгдэнэ</small></span><input type="checkbox" class="sw" id="aw"${m.soon ? ' checked' : ''}></label><p class="nt">Video ID хоосон, «Удахгүй» унтраалттай бол кино нуугдсан хэвээр хадгалагдана.</p>` : ''}<p class="er" id="ae" aria-live="polite"></p><div class="go" style="margin-top:6px"><button class="b" type="button" id="aok">Нийтлэх</button><button class="b s" type="button" id="ano">Болих</button></div><p class="nt" id="qn"></p></div></div>
       ${phone.matches ? '' : '<h3 style="margin-top:56px">Нүүр хуудсанд ингэж харагдана</h3><div class="tv" id="pvs" style="--sh:400px;margin-top:64px"></div>'}`;
     view(); left2();
     const t = () => { const h = $('#pvs h2'); if (h) h.textContent = m.n || 'Киноны нэр'; };
@@ -881,7 +903,7 @@
   }
   /* бэлэн болсон постерыг сервер рүү илгээж, киног нийтэлнэ */
   async function pubReal(d, m, b) {
-    const er = $('#ae'); er.textContent = ''; if (!(m.p >= 100)) { er.textContent = 'Үнэ 100₮-өөс багагүй байна.'; return; } if (m.video && !/^[0-9a-f-]{36}$|^https:\/\//i.test(m.video)) { er.textContent = 'Video ID буруу байна. Bunny-гаас хуулж тавина.'; $('#av').focus(); return; }
+    const er = $('#ae'); er.textContent = ''; if (!(m.p >= 100)) { er.textContent = 'Үнэ 100₮-өөс багагүй байна.'; return; } if (m.video && !VID(m.video)) { er.textContent = 'Видео буруу байна. Bunny Video ID эсвэл kinescope.io холбоос тавина.'; $('#av').focus(); return; }
     const h = b.innerHTML; b.disabled = true; b.innerHTML = LD() + 'Илгээж байна'; const bad = t => { b.disabled = false; b.innerHTML = h; er.textContent = t; }, up = await upArt(d.b), base = up.base; if (up.error) return bad(up.error);
     const { room, lit, L, e, bt, top, px, ar, v } = m, x = await rpc('admin', { _token: tok(), _a: 'film', _p: { ...(m.eid ? { id: m.eid } : { off: !m.video && !m.soon }), name: m.n, price: m.p, adult: !!m.x, soon: !!m.soon && !m.video, tags: tags(m), hero: !!m.hero, genre: m.g, dur: m.d || '', descr: m.s || '', video: m.video || '', meta: { room, lit, L, e, bt, top, px, ar, v, img: base, og: base + 'p.webp' } } }); if (x.error) return bad(x.error);
     FILMS = FILMS.filter(y => y.id !== DR); draft = null; toast('«' + m.n + '» ' + (m.eid ? 'шинэчлэгдлээ' : m.video ? 'нийтлэгдлээ' : 'хадгалагдлаа. Video ID оруулахад харагдана')); catAt = 0; await cat(); if (que.length) next(); else go('#/admin?t=films');

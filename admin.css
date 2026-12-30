@@ -96,3 +96,5 @@ dialog.adw{width:min(640px,calc(100% - 20px))}dialog.adw.wide{width:min(900px,ca
 @media(max-width:699px){.cvg{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 10px;max-height:none;overflow:visible}.cvg .pkc b{font-size:13.5px;line-height:1.25}.cvz{padding:18px 16px}}
 .cvf{padding:70px 22px 30px;border-radius:20px;display:grid;justify-items:center;margin-top:16px}#pv .fmd .d{cursor:pointer}
 .cvf .fmd{justify-self:center;margin:0}
+
+.dyp{display:flex;align-items:center;gap:8px}.dyp .in{width:auto;min-width:0;padding:8px 12px}.ib2{display:grid;place-items:center;padding:0 0 3px;width:44px;height:44px;border:0;border-radius:12px;background:var(--fill,rgba(127,127,127,.16));color:inherit;font-size:24px;line-height:1;cursor:pointer}.ib2:disabled{opacity:.35;cursor:default}.dyg .br span{white-space:normal;overflow-wrap:anywhere}.dyg{display:grid;gap:26px;margin-top:14px}@media(min-width:820px){.dyg{grid-template-columns:1fr 1fr;gap:40px}}
