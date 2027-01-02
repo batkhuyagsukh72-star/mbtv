@@ -4,7 +4,7 @@
   let FILMS = window.KTV_FILMS;
   const CFG = window.KTV_CFG, TOP = CFG.top, HERO = CFG.hero; let GENRES = CFG.genres;
   const HER0 = ['Тэрбумтан', 'Хаан, хатан', 'Мафи', 'Цэрэг, командлагч', 'Хүчирхэг эмэгтэй', 'Хүүхэд, ихрүүд', 'Ээж', 'Эмч', 'Мангас, ид шид'], STO0 = ['Нууц төрх', 'Олон жилийн нууц', 'Өшөө авалт', 'Урвалт', 'Гэрлэлт', 'Хориотой хайр', 'Дахин боломж', 'Санамсаргүй учрал']; let HEROES = HER0, STORIES = STO0;
-  const X18 = false; // MBTV-д 18+ хэсэг байхгүй
+  const X18 = true; // 18+ хэсэг: өөрийн кино, өөрийн багцтай. Багц нь серверээс (plans18) ирээгүй бол хаана ч гарахгүй
   const PLANS = [
     { id: 'w', name: '7 хоног', days: 7, price: 7900, kind: 'vip', art: CFG.art[0] },
     { id: 'm', name: '1 сар', days: 30, price: 12900, kind: 'vip', art: CFG.art[1], best: true },
@@ -25,6 +25,7 @@
     c_pay: 'QPay-ээр төлөөд үзэх', c_vip: '{багц} аваад бүгдийг үзэх', c_l1: 'Төлснөөс хойш {цаг} цаг, хэдэн ч удаа', c_l2: 'Утас, таблет, зурагтаар үзнэ', c_l3: 'Зогсоосон газраасаа үргэлжилнэ', c_gift: 'Найздаа бэлэглэх', c_gift2: 'Дугаарыг нь бичээд төл, тэр шууд үзнэ', c_sim: 'Дараа нь үзэх кино',
     w_title: 'Бүх кино нэг багцаар', w_sub: '{багц} {үнэ}-өөс эхэлнэ. QPay-ээр төлмөгц бүх кино нээгдэнэ.', w_btn: 'Багц харах',
     hb_vip: '', hb_fam: '', col_vip: '', col_fam: '', col_famb: '',
+    x_name: '18+ багц', b_x: '18+', hb_x: '', x_title: '18+ кино', x_sub: 'Зөвхөн насанд хүрэгчдийн кино. Нүүр хуудас, хайлтад гарахгүй, VIP багцад ордоггүй.', x_btn: '18+ багц авах',
     a_heroes: 'Баатар', a_stories: 'Түүх', phone: '', foot: '',
     q1: 'Яаж төлөх вэ?', a1: 'QPay нэхэмжлэх гарна. Банкны аппаараа QR уншуулах эсвэл утсан дээрээ банкаа сонгоод төлнө. Дансаар шилжүүлж бас болно, тэр үед гүйлгээний утгад захиалгын кодоо бичээрэй.',
     q2: 'Кино хэзээ нээгдэх вэ?', a2: 'QPay-ээр төлбөл хэдхэн секундэд автоматаар нээгдэнэ. Дансаар шилжүүлбэл админ шалгаад нээнэ, нээгдмэгц сайт дээр мэдэгдэл гарна.',
@@ -60,8 +61,8 @@
   const applyCat = c => {
     if (!c || !c.films) return; const base = {}; window.KTV_FILMS.forEach(m => { base[m.id] = m; }); CFGS = c.cfg || {}; REV = c.rev; RTOP = c.top || null; const ls = CFGS.lists || {}; GENRES = ls.genres || CFG.genres; HEROES = ls.heroes || HER0; STORIES = ls.stories || STO0;
     FILMS = c.films.map(f => { const b = base[f.id], m = f.m || {}; if (!b && !m.img) return null; const o = Object.assign({}, b || { L: 0, e: 0, top: 0, px: [0, 1], ar: .75, d: '', s: '', g: '' }, m, { id: f.id, n: f.n, p: f.p, x: f.x ? 1 : 0, off: f.off ? 1 : 0, soon: f.soon ? 1 : 0, nw: f.nw, v: f.v || 0, srt: f.o || 0, hrs: f.h || 0 }); if (f.tg) o.tg = f.tg; ['g', 'd', 's', 'hero'].forEach(k => { if (f[k] !== undefined) o[k] = f[k]; }); if (o.x) { o.g = '18+'; o.hero = 0; } return o; }).filter(Boolean);
-    const pl = Object.entries(c.plans || {});
-    if (pl.some(x => x[1].name)) PLANS.splice(0, PLANS.length, ...pl.map(([id, p]) => Object.assign({ id, kind: p.devices ? 'family' : 'vip', best: !!p.badge }, p)).sort((a, b) => a.sort - b.sort || a.days - b.days).map((p, i) => Object.assign(p, { art: PLA[p.id] || CFG.art[i % CFG.art.length] })));
+    const pl = [...Object.entries(c.plans || {}), ...Object.entries(c.plans18 || {}).map(([id, p]) => [id, Object.assign({ x: 1 }, p)])];
+    if (pl.some(x => x[1].name)) PLANS.splice(0, PLANS.length, ...pl.map(([id, p]) => Object.assign({ id, kind: p.x ? 'adult' : p.devices ? 'family' : 'vip', best: !!p.badge }, p)).sort((a, b) => a.sort - b.sort || a.days - b.days).map((p, i) => Object.assign(p, { art: PLA[p.id] || CFG.art[i % CFG.art.length] })));
     else PLANS.forEach(p => { if (c.plans && c.plans[p.id]) p.price = c.plans[p.id].price; });
   };
   const PLA = {}; PLANS.forEach(p => { PLA[p.id] = p.art; }); let got = !REAL; if (REAL) { FILMS = []; const c = S.get('cat', null); if (c && c.films) { got = true; applyCat(c); } }
@@ -81,7 +82,9 @@
   const five = () => { const t = topTen(); return (t.length > 4 ? t : newest()).slice(0, 5); };
   const plans = () => { const o = over().plans; return PLANS.map(p => Object.assign({}, p, o[p.id] || {})); };
   const plan = id => plans().find(p => p.id === id);
-  const vips = () => plans().filter(p => p.kind === 'vip'), fams = () => plans().filter(p => p.kind === 'family');
+  const vips = () => plans().filter(p => p.kind === 'vip'), fams = () => plans().filter(p => p.kind === 'family'), x18s = () => plans().filter(p => p.kind === 'adult');
+  const has18 = () => X18 && x18s().length > 0, open18 = () => !REAL || adults().length > 0; // багц байгаа эсэх, зарж эхэлсэн эсэх
+  const min18 = () => Math.min(...x18s().map(p => p.price));
   const minVip = () => Math.min(...(vips().length ? vips() : plans()).map(p => p.price));
 
   const tags = m => m.tg || [];
@@ -199,6 +202,7 @@
     back: sv('<path d="m14.5 5-7 7 7 7"/>'),
     crown: sv('<path d="M3.2 7.6c0-.8.9-1.2 1.5-.7l3.7 3 2.8-4.7a.9.9 0 0 1 1.6 0l2.8 4.7 3.7-3c.6-.5 1.500-.1 1.5.7l-1.3 9.5c-.1.7-.6 1.1-1.3 1.1H5.8c-.7 0-1.2-.4-1.3-1.1Z"/>', 1),
     add: sv('<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="M12 8.5v7M8.5 12h7"/>'),
+    b18: sv('<path d="M12 3a9 9 0 1 0 9 9M17.500 3.500v5M15 6h5M8.500 9.500v5.500M12.800 9.300a1.500 1.400 0 1 0 0 2.800 1.500 1.500 0 1 0 0 3 1.500 1.500 0 1 0 0-3 1.500 1.400 0 1 0 0-2.800Z"/>'),
     gift: sv('<path d="M4 11.5h16V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2ZM3 7.500h18v4H3ZM12 7.500V21M12 7.500C9 7.500 7 6.400 7 4.800 7 3.700 7.900 3 9 3c1.800 0 3 2 3 4.500ZM12 7.500c3 0 5-1.100 5-2.700C17 3.700 16.100 3 15 3c-1.800 0-3 2-3 4.500Z"/>'),
     fam: sv('<circle cx="8" cy="7.5" r="3"/><circle cx="17" cy="9" r="2.3"/><path d="M2.5 19.5c.4-3.6 2.6-5.5 5.5-5.5s5.1 1.9 5.5 5.5M15.5 14.3c3 0 5.2 1.6 5.8 5.2"/>'),
     dice: sv('<path d="M4.500 7.200c0-1.800.9-2.700 2.700-2.700h9.600c1.800 0 2.700.9 2.700 2.700v7.100c0 1.800-.9 2.700-2.700 2.700H7.200c-1.800 0-2.700-.9-2.700-2.700ZM9 21h6M9.500 8.600c.4-1 1.300-1.600 2.500-1.600 1.500 0 2.500.8 2.500 2 0 1.700-2.400 1.700-2.400 3.200M12 14.400v.1"/>'),
@@ -273,9 +277,9 @@
   const trail = m => REAL || m.id >= 100 ? '' : `<button class="b s" type="button" data-trailer="${m.id}">${I.film}Трейлер</button>`;
   /* багц ба 18+ хэсэг: нүүр хуудасны доод хэсэг. Зар руу ордог /promo хуудсанд 18+ гарахгүй */
   /* нүүр хуудасны хоёр товч: VIP, гэр бүл */
-  const hbs = all => {
-    if (!all && user() && (S.get('plans', {}).vip || 0) > Date.now()) return ''; const f = fams()[0], v = vips().length, hid = k => txs()[k] === '-', b = (c, k, h, i, n, t) => `<a class="b hb ${c}" href="${h}" style="${cst(k)}">${i}<span><b>${n}</b><small class="n">${t}</small></span></a>`;
-    const l = [v && !hid('hb_vip') ? b('vip', 'col_vip', '#/packages', I.crown, wd('hb_vip') || wd('vip_name'), money(minVip()) + '-өөс') : '', f && !hid('hb_fam') ? b('hbf', 'col_fam', '#/packages?b=fam', I.fam, wd('hb_fam') || wd('fam_name'), `${money(f.price)}<i>, ${f.devices} төхөөрөмж</i>`) : ''].filter(Boolean);
+  const hbs = (all, promo) => {
+    const mp = !all && user() ? S.get('plans', {}) : {}, hv = (mp.vip || 0) > Date.now(), f = !hv && fams()[0], v = !hv && vips().length, x = promo || (mp.adult || 0) > Date.now() ? 0 : has18(), hid = k => txs()[k] === '-', b = (c, k, h, i, n, t) => `<a class="b hb ${c}" href="${h}" style="${cst(k)}">${i}<span><b>${n}</b><small class="n">${t}</small></span></a>`;
+    const l = [v && !hid('hb_vip') ? b('vip', 'col_vip', '#/packages', I.crown, wd('hb_vip') || wd('vip_name'), money(minVip()) + '-өөс') : '', f && !hid('hb_fam') ? b('hbf', 'col_fam', '#/packages?b=fam', I.fam, wd('hb_fam') || wd('fam_name'), `${money(f.price)}<i>, ${f.devices} төхөөрөмж</i>`) : '', x && !hid('hb_x') ? b('x18', '', '#/18', I.b18, wd('hb_x') || wd('x_name'), open18() ? money(min18()) + (x18s().length > 1 ? '-өөс' : '') : 'Удахгүй') : ''].filter(Boolean);
     return l.length ? `<nav class="w hbs" aria-label="Багц">${l.join('')}</nav>` : '';
   };
   /* гэр бүл хэсгийн зурагт: дүртэй постер бол толгой нь дэлгэцнээс дээш гарна */
@@ -292,8 +296,7 @@
   };
   const tail = promo => `<section class="w sec" id="bagts"><h2>${wd('p_title')}</h2><p class="sub">${wd('p_sub')}</p>${packs('vip')}${single()}</section>
     ${famBox()}
-    ${promo || !X18 ? '' : `<section class="dr"><div class="w"><div class="tx"><h2>18+ кино тусдаа</h2><p class="sub">Насанд хүрэгчдийн кино нүүр хуудас, хайлтад гарахгүй. Тусдаа багцтай, насаа баталгаажуулж байж орно.</p><ul class="xp">${plans().filter(p => p.kind === 'adult').map(p => `<li><span>${esc(p.name)}</span><b class="n">${money(p.price)}</b></li>`).join('')}</ul><div class="go"><a class="b x18" href="#/18">18+ хэсэгт орох</a><a class="b s" href="#/packages?b=18">18+ багц авах</a></div></div>
-      <a class="dw" href="#/18" tabindex="-1" aria-hidden="true"><span class="lt"></span><span class="bx1"><img src="a/door.webp" alt="" loading="lazy"></span><span class="pn"></span></a></div></section>`}`;
+    ${promo ? '' : x18Box()}`;
   function home(promo) {
     const hs = heroes(), cont = user() ? shown().filter(m => access(m) && prog(m) && (!m.x || ageOk())) : [];
     const top = topTen(), t0 = top[0], nw = newest(), fy = forYou(), sn = soons();
@@ -305,7 +308,7 @@
       <div class="ch" id="ch" role="group" aria-label="Онцлох кинонууд">${hs.map((m, i) => `<button type="button" data-i="${i}" ${i ? '' : 'aria-current="true"'} aria-label="${esc(T(m))}"><span class="im"><img src="${src(m, 'ps')}" alt="" width="440" height="660"></span><span><b>${esc(T(m))}</b><i></i></span></button>`).join('')}</div>`;
     return `<h1 class="sr">MBTV. Онлайн кино түрээс, VIP багц</h1>
     <section class="w" aria-label="Онцлох кино" data-hero>${hero}</section>
-    ${hbs()}
+    ${promo ? hbs(0, 1) : hbs()}
     ${cont.length ? `<section class="w sec"><h2>${wd('h_cont')}</h2>${row(cont, { prog: true })}</section>` : ''}
     ${fy.length > 4 ? `<section class="w sec" data-room="${fy[0].id}"><h2>${wd('h_for')}</h2>${row(fy)}</section>` : ''}
     ${nw.length ? `<section class="w sec" data-room="${nw[0].id}"><div class="sh"><h2>${wd('h_new')}</h2><a class="lk" href="#/movies">${wd('h_all')}</a></div><div class="gr t10">${nw.slice(0, 12).map(m => card(m)).join('')}</div></section>` : ''}
@@ -439,23 +442,30 @@
   }
 
   /* ---------- багцын хуудас, тусламж ---------- */
-  const FAQ = () => [1, 2, 3, 4, 5, 6].map(i => [wd('q' + i), wd('a' + i)]).filter(f => f[0] && f[1]);
+  const FAQ = () => [1, 2, 3, 4, 5, 6].map(i => [wd('q' + i), i === 4 && !txs().a4 && !fams().length ? esc(fill('Нэг бүртгэлээр {төхөөрөмж} төхөөрөмж дээр зэрэг үзнэ.')) : wd('a' + i)]).filter(f => f[0] && f[1]);
   const faq = l => `<div class="faq">${l.map(f => `<details><summary>${f[0]}</summary><p>${f[1]}</p></details>`).join('')}</div>`;
   const packages = () => `<section class="w pg"><h1>${wd('m_pack')}</h1><p class="sub">${wd('p_page')}</p>${pcNote()}${packs('vip')}${single()}</section>
     ${famBox()}
-    ${X18 ? `<section class="w sec" id="b18"><h2>18+ багц</h2><p class="sub">Зөвхөн насанд хүрэгчдийн кино. VIP багцад ордоггүй, тусдаа төлнө. ${adults().length ? 'Хугацаандаа 18+ бүх киног хязгааргүй үзнэ.' : '18+ кино удахгүй орно.'}</p>${packs('adult')}</section>` : ''}
+    ${x18Box()}
     <section class="w sec"><h2>Асуулт, хариулт</h2><div style="margin-top:22px;max-width:860px">${faq(FAQ().slice(0, 4))}</div></section>`;
   const help = () => `<section class="w pg"><h1>Тусламж</h1><div class="how"><h2>Киногоо яаж үзэх вэ</h2><ol><li>Утасныхаа <b>Chrome</b> эсвэл <b>Safari</b> дээр mbtv.mn нээнэ</li><li>Төлбөр төлсөн дугаар, имэйлээрээ нэвтэрнэ</li><li>Киногоо сонгоод үзнэ</li></ol><p>Хуулахаас хамгаалсан тул компьютер дээр кино тоглохгүй. Компьютер дээр байгаа бол доорх зааврыг нээгээд, гарсан кодыг утсаараа уншуулна.</p>${PC ? '<button class="b s" type="button" data-phone>Утсаар үзэх заавар</button>' : ''}</div><div style="margin-top:44px;max-width:860px">${faq(FAQ())}</div><div class="go" style="margin-top:34px"><button class="b" type="button" data-msg>Фэйсбүүкээр бичих</button></div></section>`;
 
   /* ---------- 18+ ---------- */
+  const door = `<div class="dw" aria-hidden="true"><span class="lt"></span><span class="bx1"><b>18+</b></span><span class="pn"></span></div>`;
+  /* 18+ багцын хэсэг: нүүр, багц, 18+ хуудсанд ижил. Кино ороогүй үед зарахгүй */
+  function x18Box(list, here) {
+    const l = list || (has18() ? x18s() : []); if (!l.length) return ''; const on1 = !!list || open18(), own = !list && user() ? S.get('plans', {}).adult || 0 : 0;
+    return `<section class="dr" id="b18"><div class="w"><div class="tx"><h2>${here ? wd('x_name') : wd('x_title')}</h2><p class="sub">${here ? 'Хугацаандаа бүх 18+ киног хязгааргүй үзнэ. Автоматаар дахин мөнгө татахгүй.' : wd('x_sub')}</p>
+      ${own > Date.now() ? `<p class="xow">Таны багц идэвхтэй, <b>${cd(own)}</b> үлдсэн.</p>` : ''}<ul class="xp">${l.map(p => `<li><span><b>${esc(p.name)}</b>${p.badge ? `<i>${esc(p.badge)}</i>` : ''}<small>${p.descr ? esc(p.descr) : 'өдөрт ' + money(Math.round(p.price / p.days))}</small></span><strong class="n">${p.old > p.price ? `<s>${money(p.old)}</s>` : ''}${money(p.price)}</strong>${on1 ? `<button class="b x18" type="button" data-plan="${p.id}">${l.length > 1 ? 'Авах' : wd('x_btn')}</button>` : ''}</li>`).join('')}</ul>
+      ${on1 ? '' : '<p class="xnt">Эхний 18+ кинонууд удахгүй орно. Кино ормогц багцыг худалдаж авах боломжтой болно.</p>'}${here || (!on1 && !list) ? '' : '<div class="go"><a class="b s" href="#/18">18+ кинонуудыг үзэх</a></div>'}</div>${door}</div></section>`;
+  }
   function gate(next) {
-    return `<section class="w pg"><div class="ok" style="padding-top:20px"><div><h1>18 нас хүрсэн үү?</h1><p class="sub">Энэ хэсэгт насанд хүрэгчдийн кино байна. Орохын тулд насаа баталгаажуулна.</p><div class="go"><button class="b x18" type="button" id="ageY" data-next="${esc(next)}">Тийм, 18 хүрсэн</button><a class="b s" href="#/">Үгүй, буцах</a></div></div>
-      <div class="dw" aria-hidden="true"><span class="lt"></span><span class="bx1"><img src="a/door.webp" alt=""></span><span class="pn"></span></div></div></section>`;
+    return `<section class="w pg x18g"><div class="ok"><div><h1>18 нас хүрсэн үү?</h1><p class="sub">Энэ хэсэгт зөвхөн насанд хүрэгчдэд зориулсан кино байна.</p><div class="go"><button class="b x18" type="button" id="ageY" data-next="${esc(next)}">Тийм, 18 хүрсэн</button><a class="b s" href="#/">Үгүй, буцах</a></div><p class="nt">«Тийм» гэж дарснаар та 18 нас хүрсэн гэдгээ баталж, <a class="lk" href="#/terms">үйлчилгээний нөхцөлийг</a> зөвшөөрнө.</p></div>${door}</div></section>`;
   }
   const bindGate = () => on('#ageY', 'click', (e, b) => { S.set('age', true); go(b.dataset.next); });
-  const adult = () => ageOk() ? `<section class="w pg"><h1>18+ кино</h1><p class="sub">Эндэх кино нүүр хуудас, хайлтад гарахгүй.</p>${adults().length ? `<div class="gr">${adults().map(m => card(m)).join('')}</div>` : '<p class="sub">18+ кино удахгүй орно.</p>'}</section><section class="w sec" id="b18"><h2>18+ багц</h2>${packs('adult')}</section>` : gate('#/18');
+  const adult = () => ageOk() ? `<section class="w pg"><h1>${wd('x_title')}</h1><p class="sub">${adults().length ? wd('x_sub') : 'Эхний кинонууд удахгүй орно. Шинэ кино орохоор энд гарна.'}</p>${adults().length ? `<div class="gr">${adults().sort((a, b) => (a.srt || 0) - (b.srt || 0) || b.id - a.id).map(m => card(m)).join('')}</div>` : '<div class="go"><a class="b s" href="#/movies">Бусад киног үзэх</a></div>'}</section>${x18Box(null, 1)}` : gate('#/18');
   function askAge(cb) {
-    openDlg(`<h3 id="dlgT">18 нас хүрсэн үү?</h3><p style="margin-top:12px">18+ багц зөвхөн насанд хүрэгчдэд зориулагдсан.</p><div class="go"><button class="b x18" type="button" id="ay">Тийм, 18 хүрсэн</button><button class="b s" type="button" data-close>Үгүй</button></div>`);
+    openDlg(`<h3 id="dlgT">18 нас хүрсэн үү?</h3><p style="margin-top:12px">Энэ хэсэг зөвхөн насанд хүрэгчдэд зориулагдсан. «Тийм» гэж дарснаар та 18 нас хүрсэн гэдгээ баталж байна.</p><div class="go"><button class="b x18" type="button" id="ay">Тийм, 18 хүрсэн</button><button class="b s" type="button" data-close>Үгүй</button></div>`);
     on('#ay', 'click', () => { S.set('age', true); closeDlg(); cb(); });
   }
 
@@ -535,6 +545,7 @@
   /* аль фэйсбүүк хуудаснаас ирсэн: mbtv.mn (1), mbtv.mn/?p=2 (2). Сүүлд дарсан холбоос нь тооцогдоно */
   if (REAL) { const p = new URLSearchParams(location.search).get('p'); if (p === '1' || p === '2') S.set('pg', p); }
   const PG = () => S.get('pg', '1') === '2' ? '2' : '1';
+  const is18 = o => o.kind === 'rent' ? !!(film(o.ref) || {}).x : (plan(o.ref) || {}).kind === 'adult'; // 18+ киноны нэр, хуудсыг Meta руу явуулахгүй
   function track(n, v, id) { const px = REAL && (PG() === '2' && CFGS.pixel2 || CFGS.pixel); if (!px || /^\/admin/.test(parse().p)) return; if (!window.fbq) { const f = window.fbq = function () { f.callMethod ? f.callMethod.apply(f, arguments) : f.queue.push(arguments); }; f.push = f; f.loaded = true; f.version = '2.0'; f.queue = []; window._fbq = f; const e = document.createElement('script'); e.async = true; e.src = 'https://connect.facebook.net/en_US/fbevents.js'; document.head.append(e); String(px).split(',').forEach(i => window.fbq('init', i)); } window.fbq('track', n, v || {}, id ? { eventID: id } : undefined); }
   const adIds = () => { const g = k => (document.cookie.split('; ').find(c => c.startsWith(k + '=')) || '').slice(k.length + 1); let c = g('_fbc'); if (!c) { const i = S.get('fbclid', ''); if (i) c = 'fb.1.' + Date.now() + '.' + i; } return { fbp: g('_fbp'), fbc: c, ua: UA, p: PG() }; };
   if (REAL) { const i = new URLSearchParams(location.search).get('fbclid'); if (i) S.set('fbclid', i); }
@@ -543,10 +554,10 @@
   const orders = () => S.get('orders', []);
   const order = c => orders().find(o => o.code === c);
   const saveOrder = o => { const l = orders(), i = l.findIndex(x => x.code === o.code); if (i > -1) l[i] = o; else l.unshift(o); S.set('orders', l); };
-  const pname = p => wr(p.kind === 'family' ? 'fam_name' : 'vip_name') + ', ' + p.name;
+  const pname = p => wr(p.kind === 'adult' ? 'x_name' : p.kind === 'family' ? 'fam_name' : 'vip_name') + ', ' + p.name;
   const newCode = () => { let c; do { c = 'MB-' + Math.floor(1000 + Math.random() * 9000); } while (order(c)); return c; };
   function startPay(o) {
-    if (REAL && o.plan && !(o.plan.kind === 'adult' ? adults() : normal()).length) return toast((o.plan.kind === 'adult' ? '18+ кино' : 'Кино') + ' ормогц энэ багц нээгдэнэ');
+    if (o.film && o.film.x && !ageOk()) return askAge(() => startPay(o)); if (REAL && o.plan && !(o.plan.kind === 'adult' ? adults() : normal()).length) return toast((o.plan.kind === 'adult' ? '18+ кино' : 'Кино') + ' ормогц энэ багц нээгдэнэ');
     const u = user();
     if (!u) { S.set('want', o.film ? [o.gift ? 'g' : 'f', o.film.id, o.gift] : ['p', o.plan.id]); toast('Эхлээд нэвтэрнэ үү'); return go('#/login?next=' + encodeURIComponent(o.film ? '/m/' + o.film.id : o.plan.kind === 'adult' ? '/18?b=1' : '/packages')); }
     if (REAL) return buy(o);
@@ -582,7 +593,7 @@
     const check = async loud => {
       if (run || !box.isConnected) return; run = true; lastC = Date.now(); const b = $('#chk'), h = b && b.innerHTML; if (loud && b) { b.disabled = true; b.innerHTML = LD() + 'Төлбөр шалгаж байна'; }
       const x = await rpc('pay', { _token: tok(), _code: o.code, _check: true }); run = false; if (!box.isConnected) { if (x.me) take(x.me); return; }
-      if (x.auth) return render(); if (x.me && x.order.status === 'paid') { take(x.me); track('Purchase', { value: x.order.price, currency: 'MNT', content_name: x.order.title, content_type: 'product' }, x.order.code); render(); scrollTo(0, 0); return; }
+      if (x.auth) return render(); if (x.me && x.order.status === 'paid') { take(x.me); track('Purchase', Object.assign({ value: x.order.price, currency: 'MNT', content_type: 'product' }, is18(x.order) ? {} : { content_name: x.order.title }), x.order.code); render(); scrollTo(0, 0); return; }
       if (loud && b) { b.disabled = false; b.innerHTML = h; $('#cm').textContent = x.error || 'Төлбөр хараахан ороогүй байна. Төлсөн бол хэдэн секундын дараа дахин шалгаарай.'; }
     };
     if (PAYS[o.code]) draw(); else load();
@@ -785,7 +796,7 @@
     const u = user(); if (!u) { setTimeout(() => go('#/login?next=/my')); return ''; }
     const n = Date.now(), r = S.get('rent', {}), p = S.get('plans', {}), a = [];
     if (p.vip > n) a.push(li(th(isFam() ? cover(fams().find(f => covOf(f.cov))) || pic(CFG.page.pack) : packPic()), wd(isFam() ? 'fam_name' : 'vip_name'), 'Бүх кино, ' + (isFam() ? maxd() + ' төхөөрөмж, ' : '') + dt(p.vip) + ' хүртэл', cd(p.vip), '#/movies'));
-    if (p.adult > n) a.push(li(th(pic(31, 1)), '18+ багц', dt(p.adult) + ' хүртэл', cd(p.adult), '#/18'));
+    if (p.adult > n) a.push(li('<span class="i18">18+</span>', wd('x_name'), 'Бүх 18+ кино, ' + dt(p.adult) + ' хүртэл', cd(p.adult), '#/18'));
     Object.keys(r).forEach(k => { const m = film(k); if (m && r[k] > n) a.push(li(th(m), esc(T(m)), prog(m) ? prog(m) + '% үзсэн' : 'Түрээс', cd(r[k]), '#/watch/' + m.id)); });
     const mine = orders().filter(o => o.uid === u.id), sv = S.get('save', []).map(film).filter(m => m && !m.off && (!m.x || ageOk()));
     return `<section class="w pg"><div class="sh"><h1>${wd('m_my')}</h1><p style="font-weight:680"><span class="n">${esc(u.phone || u.email)}</span>, <span class="soft n">ID ${esc(u.id)}</span>${REAL && u.admin ? ' <a class="b sm" href="#/admin" style="margin-left:12px">Админ</a>' : ''} <button class="lk" type="button" id="out" style="margin-left:12px">Гарах</button></p></div>
@@ -852,7 +863,7 @@
     try {
       const r = await cut(f, (p, t) => { const b = $('.pgb i'), h = $('#stp'); if (b) { b.style.transform = `scaleX(${p})`; h.textContent = t; } });
       const { col, L, ar, ms, cover, e, bt, top, px, v, ...b } = r;
-      draft = { b, col, L0: L, m: { v, e, bt, top, px, id: DR, own: 1, off: 1, n: '', g: GENRES[0], d: '', p: 3900, s: '', room: col[0].room, lit: col[0].lit, L, ar, hero: 1 } }; if (pre) { Object.assign(draft.m, { n: pre.n, d: pre.d || '', video: pre.v, p: pre.p || 5000 }, pre.id ? { eid: pre.id, g: pre.g, s: pre.s, tg: pre.tg, hero: pre.hero ? 1 : 0, soon: pre.soon ? 1 : 0 } : {}); pre = null; } hang(DR, b);
+      draft = { b, col, L0: L, m: { v, e, bt, top, px, id: DR, own: 1, off: 1, n: '', g: GENRES[0], d: '', p: 3900, s: '', room: col[0].room, lit: col[0].lit, L, ar, hero: 1 } }; if (pre) { Object.assign(draft.m, { n: pre.n, d: pre.d || '', video: pre.v, p: pre.p || 5000 }, pre.id ? { eid: pre.id, g: pre.g, s: pre.s, tg: pre.tg, hero: pre.hero ? 1 : 0, soon: pre.soon ? 1 : 0, x: pre.x ? 1 : 0 } : {}); pre = null; } hang(DR, b);
     } catch (e) { busy = false; if ($('#ad1')) { $('#ad0').hidden = false; $('#ad1').innerHTML = '<p class="er" style="margin-top:20px">Энэ постерийг боловсруулж чадсангүй. Компьютерийн Chrome дээр дахин оролдоорой.</p>'; } return; }
     busy = false; if ($('#ad1')) form();
   }
@@ -866,7 +877,7 @@
       <div class="fd"><span class="lb" id="cl">Өрөөний өнгө</span><div class="sws" role="group" aria-labelledby="cl">${d.col.map((c, i) => `<button type="button" data-c="${i}" aria-pressed="${c.room === m.room}" aria-label="Өнгө ${i + 1}" style="background:${c.room}"></button>`).join('')}</div></div>
       <div style="margin-top:22px"><label class="st-row"><span><b>Дүр хүрээнээс гарах</b><small>${d.L0 ? 'Толгой нь хүрээнээс дээш гарч 3D харагдана' : 'Энэ постер дээр толгойнууд захад тулж тайрагдсан тул хавтгай, цэвэрхэн гарна'}</small></span><input type="checkbox" class="sw" id="al"${m.L ? ' checked' : ''}${d.L0 ? '' : ' disabled'}></label>
       <label class="st-row"><span><b>Нүүр хуудасны дээр гаргах</b><small>Том дэлгэцэнд ээлжилж харагдана</small></span><input type="checkbox" class="sw" id="ah"${m.hero ? ' checked' : ''}></label>
-      <label class="st-row"${X18 ? '' : ' hidden'}><span><b>18+ кино</b><small>Нүүр хуудас, хайлтад гарахгүй</small></span><input type="checkbox" class="sw" id="ax"${m.x ? ' checked' : ''}></label></div>
+      <label class="st-row"${X18 ? '' : ' hidden'}><span><b>18+ кино</b><small>Зөвхөн 18+ хэсэгт, нас асуусны дараа харагдана. Kinescope холбоостой байна</small></span><input type="checkbox" class="sw" id="ax"${m.x ? ' checked' : ''}></label><label class="st-row ok18" id="aokw"${m.x ? '' : ' hidden'}><span><b>Бичлэгийг бүтэн үзэж шалгасан</b><small>Бүх дүр, жүжигчин 18 нас хүрсэн. AI-аар хийсэн дүр ч мөн адил. Хэн, хэзээ баталсныг бүртгэнэ</small></span><input type="checkbox" class="sw" id="ak"${m.ok18 ? ' checked' : ''}></label></div>
       ${REAL ? `<div class="fd" id="vsb" hidden><label for="vs">Видео сонгох</label><select class="in" id="vs"></select></div><div class="f2"><div class="fd"><label for="av">Видео</label><input class="in n" id="av" maxlength="600" placeholder="Bunny ID эсвэл kinescope.io/…" autocomplete="off" spellcheck="false" value="${esc(m.video || '')}"></div><div class="fd"><label for="ad">Үргэлжлэх хугацаа</label><input class="in" id="ad" maxlength="20" placeholder="1 ц 24 мин" value="${esc(m.d)}"></div></div><div class="fd"><span class="lb" id="tl">Баатар, түүх</span><div class="ft3" role="group" aria-labelledby="tl">${[...HEROES, ...STORIES].map(t => `<button type="button" data-tg="${t}" aria-pressed="${tags(m).includes(t)}">${t}</button>`).join('')}</div></div><label class="st-row"><span><b>Удахгүй гарах</b><small>Video ID-г нь дараа оруулна. «Удахгүй» хэсэгт гарч, хүссэн хүнд гармагц нь мэдэгдэнэ</small></span><input type="checkbox" class="sw" id="aw"${m.soon ? ' checked' : ''}></label><p class="nt">Video ID хоосон, «Удахгүй» унтраалттай бол кино нуугдсан хэвээр хадгалагдана.</p>` : ''}<p class="er" id="ae" aria-live="polite"></p><div class="go" style="margin-top:6px"><button class="b" type="button" id="aok">Нийтлэх</button><button class="b s" type="button" id="ano">Болих</button></div><p class="nt" id="qn"></p></div></div>
       ${phone.matches ? '' : '<h3 style="margin-top:56px">Нүүр хуудсанд ингэж харагдана</h3><div class="tv" id="pvs" style="--sh:400px;margin-top:64px"></div>'}`;
     view(); left2();
@@ -874,7 +885,7 @@
     on('#an', 'input', (e, i) => { m.n = i.value.trim(); t(); }); on('#ag', 'change', (e, i) => { m.g = i.value; }); on('#ap', 'input', (e, i) => { m.p = Math.max(0, Math.round(+i.value || 0)); }); on('#as', 'input', (e, i) => { m.s = i.value.trim(); });
     on('[data-c]', 'click', (e, b) => { const c = d.col[+b.dataset.c]; m.room = c.room; m.lit = c.lit; $$('[data-c]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); view(); });
     on('#al', 'change', (e, i) => { m.L = i.checked ? d.L0 : 0; view(); });
-    on('#ah', 'change', (e, i) => { m.hero = i.checked ? 1 : 0; }); on('#ax', 'change', (e, i) => { m.x = i.checked ? 1 : 0; if (m.x) { m.g = '18+'; m.hero = 0; $('#ah').checked = false; } else m.g = $('#ag').value; });
+    on('#ah', 'change', (e, i) => { m.hero = i.checked ? 1 : 0; }); on('#ax', 'change', (e, i) => { m.x = i.checked ? 1 : 0; if (m.x) { m.g = '18+'; m.hero = 0; $('#ah').checked = false; } else m.g = $('#ag').value; $('#aokw').hidden = !m.x; }); on('#ak', 'change', (e, i) => { m.ok18 = i.checked ? 1 : 0; });
     on('#av', 'input', (e, i) => { m.video = i.value.trim(); }); on('#ad', 'input', (e, i) => { m.d = i.value.trim(); }); on('#aw', 'change', (e, i) => { m.soon = i.checked ? 1 : 0; }); on('[data-tg]', 'click', (e, b) => { const t = b.dataset.tg, h = tags(m).includes(t); m.tg = h ? tags(m).filter(x => x !== t) : [...tags(m), t]; b.setAttribute('aria-pressed', String(!h)); });
     if (REAL) act('lib').then(l => {
       const g = [['MBTV folder дахь шинэ видео', l.folder || []], ['MME-ийн бэлэн видео', l.mme || []]].filter(x => x[1].length), sl = $('#vs'); if (!g.length || !sl) return;
@@ -927,7 +938,7 @@
     root.classList.add('adm'); light(NIL[0]); const el = $('#adr');
     adLoad().then(() => {
       if (!el.isConnected) return;
-      adOpen = adOpen || window.MBTV_ADMIN({ $, $$, on, esc, money, dt, I, sv, S, toast, act, rpcAct, openDlg, closeDlg, go, src, TD, wr, wd, pname, packs, famBox, hbs, cst, col, single, cover, covOf, cut, flat, tall, stopWork, upArt, hang, LD, draft: o => { TXO = o; }, addPage, bindAdd, plans, films: () => FILMS.filter(m => m.id !== DR), texts: () => CFGS.texts || {}, lists: () => ({ genres: GENRES, heroes: HEROES, stories: STORIES }), alerts: () => adN, setAlerts: n => { if (n !== null) { adN = n; badge(); } }, setPre: p => { pre = p; }, push: () => push(), pushOn: () => S.get('push', false), hash: h => { history.replaceState(history.state, '', h); lastH = location.hash; }, refresh: () => { catAt = 0; return cat(); }, logo: () => $('.hd .lgi').outerHTML });
+      adOpen = adOpen || window.MBTV_ADMIN({ $, $$, on, esc, money, dt, I, sv, S, toast, act, rpcAct, openDlg, closeDlg, go, src, TD, wr, wd, pname, packs, famBox, x18Box, hbs, cst, col, single, cover, covOf, cut, flat, tall, stopWork, upArt, hang, LD, draft: o => { TXO = o; }, addPage, bindAdd, plans, films: () => FILMS.filter(m => m.id !== DR), texts: () => CFGS.texts || {}, lists: () => ({ genres: GENRES, heroes: HEROES, stories: STORIES }), alerts: () => adN, setAlerts: n => { if (n !== null) { adN = n; badge(); } }, setPre: p => { pre = p; }, push: () => push(), pushOn: () => S.get('push', false), hash: h => { history.replaceState(history.state, '', h); lastH = location.hash; }, refresh: () => { catAt = 0; return cat(); }, logo: () => $('.hd .lgi').outerHTML });
       adOpen(el, q);
     }, () => { if (el.isConnected) el.innerHTML = `<section class="w pg"><h1>Холбогдсонгүй</h1><p class="sub">${NET}</p><div class="go"><button class="b" type="button" onclick="location.reload()">Дахин оролдох</button></div></section>`; });
   }
@@ -938,9 +949,9 @@
   }
   /* бэлэн болсон постерыг сервер рүү илгээж, киног нийтэлнэ */
   async function pubReal(d, m, b) {
-    const er = $('#ae'); er.textContent = ''; if (!(m.p >= 100)) { er.textContent = 'Үнэ 100₮-өөс багагүй байна.'; return; } if (m.video && !VID(m.video)) { er.textContent = 'Видео буруу байна. Bunny Video ID эсвэл kinescope.io холбоос тавина.'; $('#av').focus(); return; }
+    const er = $('#ae'); er.textContent = ''; if (!(m.p >= 100)) { er.textContent = 'Үнэ 100₮-өөс багагүй байна.'; return; } if (m.video && !VID(m.video)) { er.textContent = 'Видео буруу байна. Bunny Video ID эсвэл kinescope.io холбоос тавина.'; $('#av').focus(); return; } if (m.x && !m.ok18) { er.textContent = 'Бичлэгийг бүтэн үзэж, бүх дүр 18 нас хүрсэн гэдгийг баталгаажуулна уу.'; $('#ak').focus(); return; }
     const h = b.innerHTML; b.disabled = true; b.innerHTML = LD() + 'Илгээж байна'; const bad = t => { b.disabled = false; b.innerHTML = h; er.textContent = t; }, up = await upArt(d.b), base = up.base; if (up.error) return bad(up.error);
-    const { room, lit, L, e, bt, top, px, ar, v } = m, x = await rpc('admin', { _token: tok(), _a: 'film', _p: { ...(m.eid ? { id: m.eid } : { off: !m.video && !m.soon }), name: m.n, price: m.p, adult: !!m.x, soon: !!m.soon && !m.video, tags: tags(m), hero: !!m.hero, genre: m.g, dur: m.d || '', descr: m.s || '', video: m.video || '', meta: { room, lit, L, e, bt, top, px, ar, v, img: base, og: base + 'p.webp' } } }); if (x.error) return bad(x.error);
+    const { room, lit, L, e, bt, top, px, ar, v } = m, x = await rpc('admin', { _token: tok(), _a: 'film', _p: { ...(m.eid ? { id: m.eid } : { off: !m.video && !m.soon }), name: m.n, price: m.p, adult: !!m.x, ...(m.x ? { ok18: true } : {}), soon: !!m.soon && !m.video, tags: tags(m), hero: !!m.hero, genre: m.g, dur: m.d || '', descr: m.s || '', video: m.video || '', meta: { room, lit, L, e, bt, top, px, ar, v, img: base, og: base + 'p.webp' } } }); if (x.error) return bad(x.error);
     FILMS = FILMS.filter(y => y.id !== DR); draft = null; toast('«' + m.n + '» ' + (m.eid ? 'шинэчлэгдлээ' : m.video ? 'нийтлэгдлээ' : 'хадгалагдлаа. Video ID оруулахад харагдана')); catAt = 0; await cat(); if (que.length) next(); else go('#/admin?t=films');
   }
   const LEGAL = window.KTV_LEGAL || {}, legal = k => `<section class="w pg"><h1>${LEGAL[k][0]}</h1><div class="lg2">${LEGAL[k][1].map(x => `<h2>${x[0]}</h2><p>${x[1].replace('48 цаг', rh() + ' цаг').replace('2 хүртэл төхөөрөмж', (CFGS.devices || 2) + ' хүртэл төхөөрөмж')}</p>`).join('')}</div></section>`;
@@ -971,7 +982,7 @@
     if (u && v > n) { b.href = '#/my'; b.innerHTML = 'VIP <span class="n">' + Math.ceil((v - n) / 864e5) + ' хоног</span>'; } else { b.href = '#/packages'; b.textContent = wr('b_vip'); }
     const a = $('#au'); a.href = u ? '#/my' : '#/login'; a.textContent = wr(u ? 'm_my' : 'b_login');
     const ad = REAL && !!(u && u.admin); $('#hadm').hidden = !ad; root.classList.toggle('isad', ad); badge();
-    $$('[data-tx]').forEach(e => { const t = wr(e.dataset.tx); if (e.textContent !== t) e.textContent = t; }); $$('.fmb').forEach(e => { e.hidden = !fams().length; e.style.cssText = cst('col_fam'); }); b.style.cssText = cst('col_vip');
+    $$('[data-tx]').forEach(e => { const t = wr(e.dataset.tx); if (e.textContent !== t) e.textContent = t; }); $$('.fmb').forEach(e => { e.hidden = !fams().length; e.style.cssText = cst('col_fam'); }); $('#h18').hidden = !has18() || parse().p === '/promo'; b.style.cssText = cst('col_vip');
     const f = $('#ftc'); if (f) { const p = wr('phone'), t = wr('foot'); f.hidden = !p && !t; f.innerHTML = [t && esc(t), p && `Холбоо барих: <a class="lk n" href="tel:${esc(p.replace(/[^+\d]/g, ''))}">${esc(p)}</a>`].filter(Boolean).join('<br>'); }
   }
   const notes = () => {
@@ -1017,7 +1028,7 @@
     else if ((x = p.match(/^\/m\/(\d+)$/))) { h = movie(+x[1]); bind = () => bindMovie(+x[1]); k = 'movies'; const m = film(x[1]); t = (m ? T(m) : 'Кино') + ', MBTV'; }
     else if ((x = p.match(/^\/watch\/(\d+)$/))) { h = watch(+x[1]); bind = () => bindWatch(+x[1]); k = 'movies'; const m = film(x[1]); t = (m ? T(m) : 'Үзэх') + ', MBTV'; }
     else if (p === '/packages') { h = packages(); bind = () => { light(pic(CFG.page.pack)); bindPlans(); const j = q.b && $('#' + (q.b === 'fam' ? 'fam' : 'b18')); if (j) j.scrollIntoView({ block: 'center' }); }; k = 'pack'; t = wr('m_pack') + ', MBTV'; }
-    else if (p === '/18' && X18) { h = adult(); bind = () => { light(pic(31, 1)); bindGate(); bindPlans(); if (q.b && $('#b18')) $('#b18').scrollIntoView(); }; k = 'x18'; t = '18+, MBTV'; }
+    else if (p === '/18' && has18()) { h = adult(); bind = () => { light(NIL[4]); bindGate(); bindPlans(); if (q.b && $('#b18')) $('#b18').scrollIntoView({ block: 'center' }); }; k = 'x18'; t = '18+, MBTV'; }
     else if (p === '/login') { h = login(); bind = () => bindLogin(q); k = 'my'; t = 'Нэвтрэх, MBTV'; if (!q.next || !/^\/(m|18|packages)/.test(q.next)) S.del('want'); }
     else if (p === '/my') { h = my(); bind = bindMy; k = 'my'; t = 'Миний, MBTV'; }
     else if ((x = p.match(/^\/pay\/(.+)$/))) { const c = decodeURIComponent(x[1]); h = pay(c); bind = () => bindPay(c); k = 'my'; t = 'Төлбөр, MBTV'; }
@@ -1026,7 +1037,7 @@
     else if (p === '/admin' && REAL) { const u = user(); if (!u) { setTimeout(() => go('#/login?next=/admin')); h = ''; } else if (!u.admin) h = none('Админ хэсэг', 'Энэ бүртгэлд админы эрх байхгүй.', '#/', 'Нүүр хуудас'); else { h = adm(q); bind = () => bindAdm(q); } t = 'Админ, MBTV'; }
     else if (p === '/admin') { h = admin(q); bind = () => bindAdmin(q); t = 'Админ, MBTV'; }
     else h = none('Хуудас олдсонгүй', 'Холбоос буруу эсвэл хуучирсан байна.', '#/', 'Нүүр хуудас');
-    if (REAL && p !== lastPv) { lastPv = p; track('PageView'); }
+    if (REAL && p !== lastPv) { lastPv = p; const f = /^\/(?:m|watch)\/(\d+)$/.exec(p); if (p !== '/18' && !(f && (film(f[1]) || {}).x)) track('PageView'); }
     document.title = t; head(); app.innerHTML = (/^\/(admin|watch)/.test(p) ? '' : notes()) + h;
     if (!curL) light(pic(CFG.page.help));
     $('.ft').classList.toggle('nm', !!app.querySelector('.dr'));
