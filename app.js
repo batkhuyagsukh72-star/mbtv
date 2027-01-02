@@ -860,7 +860,7 @@
     const take = l => { l = [...l].filter(f => /^image\//.test(f.type)); if (!l.length) return toast('Зургийн файл сонгоно уу'); que.push(...l); if (!busy && !draft) next(); else { toast(l.length + ' постер дараалалд орлоо'); left2(); } };
     on('#fi', 'change', (e, i) => { take(i.files); i.value = ''; }); const dz = $('#dz');
     ['dragover', 'dragenter'].forEach(x => dz.addEventListener(x, e => { e.preventDefault(); dz.classList.add('ov'); })); ['dragleave', 'drop'].forEach(x => dz.addEventListener(x, e => { e.preventDefault(); dz.classList.remove('ov'); })); dz.addEventListener('drop', e => take(e.dataTransfer.files));
-    if (draft) form();
+    if (draft) form(); else if (pre && pre.img && !busy) { const w = pre; w.img0 = w.img; w.img = ''; $('#ad0').hidden = true; $('#ad1').innerHTML = `<div class="ldc">${LD('big')}<p class="nt">Постерийг авч байна</p></div>`; fetch(w.img0).then(x => x.ok ? x.blob() : Promise.reject()).then(b => { if (pre !== w || !$('#ad1')) return; que.unshift(new File([b], 'poster', { type: b.type || 'image/jpeg' })); next(); }).catch(() => { if (pre !== w || !$('#ad1')) return; $('#ad1').innerHTML = ''; $('#ad0').hidden = false; toast('Постерийг авч чадсангүй. Өөрөө оруулна уу.'); }); }
   }
   const left2 = () => { const e = $('#qn'); if (e) e.textContent = que.length ? 'Дараалалд ' + que.length + ' постер байна.' : ''; };
   async function next() {
@@ -869,7 +869,7 @@
     try {
       const r = await cut(f, (p, t) => { const b = $('.pgb i'), h = $('#stp'); if (b) { b.style.transform = `scaleX(${p})`; h.textContent = t; } });
       const { col, L, ar, ms, cover, e, bt, top, px, v, ...b } = r;
-      draft = { b, col, L0: L, m: { v, e, bt, top, px, id: DR, own: 1, off: 1, n: '', g: GENRES[0], d: '', p: 3900, s: '', room: col[0].room, lit: col[0].lit, L, ar, hero: 1 } }; if (pre) { Object.assign(draft.m, { n: pre.n, d: pre.d || '', video: pre.v, p: pre.p || 5000 }, pre.id ? { eid: pre.id, g: pre.g, s: pre.s, tg: pre.tg, hero: pre.hero ? 1 : 0, soon: pre.soon ? 1 : 0, x: pre.x ? 1 : 0, age: pre.age } : {}); pre = null; } hang(DR, b);
+      draft = { b, col, L0: L, m: { v, e, bt, top, px, id: DR, own: 1, off: 1, n: '', g: GENRES[0], d: '', p: 3900, s: '', room: col[0].room, lit: col[0].lit, L, ar, hero: 1 } }; if (pre) { Object.assign(draft.m, { n: pre.n, d: pre.d || '', video: pre.v, p: pre.p || 5000 }, pre.id ? { eid: pre.id, g: pre.g, s: pre.s, tg: pre.tg, hero: pre.hero ? 1 : 0, soon: pre.soon ? 1 : 0, x: pre.x ? 1 : 0, age: pre.age } : pre.x ? { x: 1, age: '18+', g: '18+', hero: 0 } : {}); pre = null; } hang(DR, b);
     } catch (e) { busy = false; if ($('#ad1')) { $('#ad0').hidden = false; $('#ad1').innerHTML = '<p class="er" style="margin-top:20px">Энэ постерийг боловсруулж чадсангүй. Компьютерийн Chrome дээр дахин оролдоорой.</p>'; } return; }
     busy = false; if ($('#ad1')) form();
   }
@@ -892,13 +892,13 @@
     on('#an', 'input', (e, i) => { m.n = i.value.trim(); t(); }); on('#ag', 'change', (e, i) => { if (!m.x) m.g = i.value; }); on('#ap', 'input', (e, i) => { m.p = Math.max(0, Math.round(+i.value || 0)); }); on('#as', 'input', (e, i) => { m.s = i.value.trim(); });
     on('[data-c]', 'click', (e, b) => { const c = d.col[+b.dataset.c]; m.room = c.room; m.lit = c.lit; $$('[data-c]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); view(); });
     on('#al', 'change', (e, i) => { m.L = i.checked ? d.L0 : 0; view(); });
-    on('#ah', 'change', (e, i) => { m.hero = i.checked ? 1 : 0; }); const agh = () => { $('#agh').textContent = m.x ? '18+ хэсэгт, нас асуусны дараа харагдана. Нүүр хуудас, хайлтад гарахгүй. Видеог MBTV хавтаснаас сонгох эсвэл Kinescope холбоос тавина.' : ''; $$('#vs [data-mme]').forEach(o => { o.disabled = !!m.x; }); $('#aokw').hidden = !m.x; $('#ah').disabled = !!m.x; }; agh();
+    on('#ah', 'change', (e, i) => { m.hero = i.checked ? 1 : 0; }); const agh = () => { $('#agh').textContent = m.x ? '18+ хэсэгт, нас асуусны дараа харагдана. Нүүр хуудас, хайлтад гарахгүй. Видеог доорх жагсаалтаас сонгох эсвэл Kinescope холбоос тавина.' : ''; $$('#vs [data-gx]').forEach(o => { o.disabled = !!m.x !== (o.dataset.gx === '1'); }); $('#aokw').hidden = !m.x; $('#ah').disabled = !!m.x; }; agh();
     on('[data-ag]', 'click', (e, b) => { m.age = b.dataset.ag; m.x = m.age === '18+' ? 1 : 0; $$('#agw [data-ag]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); if (m.x) { m.g = '18+'; m.hero = 0; $('#ah').checked = false; } else m.g = $('#ag').value; $('#ae').textContent = ''; agh(); });
     on('#ak', 'change', (e, i) => { m.ok18 = i.checked ? 1 : 0; });
     on('#av', 'input', (e, i) => { m.video = i.value.trim(); }); on('#ad', 'input', (e, i) => { m.d = i.value.trim(); }); on('#aw', 'change', (e, i) => { m.soon = i.checked ? 1 : 0; }); on('[data-tg]', 'click', (e, b) => { const t = b.dataset.tg, h = tags(m).includes(t); m.tg = h ? tags(m).filter(x => x !== t) : [...tags(m), t]; b.setAttribute('aria-pressed', String(!h)); });
     if (REAL) act('lib').then(l => {
-      const g = [['MBTV folder дахь шинэ видео', l.folder || []], ['MME-ийн бэлэн видео', l.mme || []]].filter(x => x[1].length), sl = $('#vs'); if (!g.length || !sl) return;
-      sl.innerHTML = '<option value="">Жагсаалтаас сонгоно</option>' + g.map(([h, a]) => `<optgroup label="${h}"${a === l.mme ? ' data-mme="1"' : ''}>${a.map(v => `<option value="${esc(v.v)}" data-n="${esc(v.n)}" data-d="${esc(v.d)}"${v.v === m.video ? ' selected' : ''}>${esc(v.n)}${v.d ? ', ' + esc(v.d) : ''}${v.ok === false ? ' (боловсруулж байна)' : ''}</option>`).join('')}</optgroup>`).join(''); $('#vsb').hidden = false; agh();
+      const g = [['MBTV folder дахь шинэ видео', l.folder || []], ['MME-ийн бэлэн видео', l.mme || []], ['MME-ийн 18+ кино', l.x18 || []]].filter(x => x[1].length), sl = $('#vs'); if (!g.length || !sl) return;
+      sl.innerHTML = '<option value="">Жагсаалтаас сонгоно</option>' + g.map(([h, a]) => `<optgroup label="${h}"${a === l.mme ? ' data-gx="0"' : a === l.x18 ? ' data-gx="1"' : ''}>${a.map(v => `<option value="${esc(v.v)}" data-n="${esc(v.n)}" data-d="${esc(v.d)}"${v.v === m.video ? ' selected' : ''}>${esc(v.n)}${v.d ? ', ' + esc(v.d) : ''}${v.ok === false ? ' (боловсруулж байна)' : ''}</option>`).join('')}</optgroup>`).join(''); $('#vsb').hidden = false; agh();
       let last = m.video ? m.n : ''; on(sl, 'change', () => { const o = sl.selectedOptions[0]; m.video = $('#av').value = sl.value; if (!sl.value) return; if (o.dataset.d) m.d = $('#ad').value = o.dataset.d; if (!m.n || m.n === last) { m.n = $('#an').value = last = o.dataset.n; t(); } });
     });
     const off = () => { FILMS = FILMS.filter(x => x.id !== DR); draft = null; if (que.length) next(); else { $('#ad1').innerHTML = ''; $('#ad0').hidden = false; } };
