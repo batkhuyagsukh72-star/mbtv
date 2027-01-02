@@ -49,10 +49,11 @@
 
   /* ---------- хадгалалт ---------- */
   const mem = {}, PFX = REAL ? 'mb_' : 'ktv_', K = k => (k === 'th' ? 'ktv_' : PFX) + k;
+  /* Фэйсбүүк, Safari зарим iPhone дээр хуудас нээлттэй байхад localStorage-ийг хоосолдог. Хуулбарыг санах ойд хадгалж, алга болбол буцааж тавина */
   const S = {
-    get(k, d) { try { const v = localStorage.getItem(K(k)); return v ? JSON.parse(v) : d; } catch (e) { return k in mem ? mem[k] : d; } },
-    set(k, v) { try { localStorage.setItem(K(k), JSON.stringify(v)); } catch (e) { mem[k] = v; } },
-    del(k) { try { localStorage.removeItem(K(k)); } catch (e) { delete mem[k]; } }
+    get(k, d) { let v = null; try { v = localStorage.getItem(K(k)); } catch (e) {} if (v === null && k in mem) { v = mem[k]; try { localStorage.setItem(K(k), v); } catch (e) {} } else if (v !== null) mem[k] = v; try { return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set(k, v) { mem[k] = JSON.stringify(v); try { localStorage.setItem(K(k), mem[k]); } catch (e) {} },
+    del(k) { delete mem[k]; try { localStorage.removeItem(K(k)); } catch (e) {} }
   };
   /* киноны жагсаалт солигдсон тул хуучин демо захиалга, тохиргоог нэг удаа цэвэрлэнэ (өөрөө нэмсэн кино IndexedDB-д үлдэнэ) */
   if (S.get('dv', 0) !== 3) { ['orders', 'over', 'prog', 'rent', 'save', 'want', 'notices', 'promoSeen'].forEach(S.del); S.set('dv', 3); }
@@ -149,7 +150,7 @@
   let HC = ''; if (REAL) { const q = new URLSearchParams(location.search), h = q.get('h'); if (h !== null) { if (/^[0-9a-f]{48}$/.test(h)) HC = h; q.delete('h'); const s = q.toString(); history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + location.hash); } }
   /* нэг утас Фэйсбүүк, Chrome, Safari-аас орсон ч нэг төхөөрөмж гэж тооцогдоно */
   const UA = navigator.userAgent || '';
-  const FP = (() => { const os = ((UA.match(/\(([^)]+)\)/) || [])[1] || '').replace(/;\s*wv\b/, '').replace(/\s*Build\/.*$/, ''); let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {} const q = [os, screen.width, screen.height, window.devicePixelRatio, tz, (navigator.language || '').slice(0, 2), navigator.hardwareConcurrency || '', navigator.maxTouchPoints || ''].join('|'); let a = 0x811c9dc5, b = 0x01000193; for (let i = 0; i < q.length; i++) { const c = q.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = Math.imul(b ^ c, 2246822507) >>> 0; } return 'fp-' + a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0'); })();
+  const FP = (() => { const ph = /iPhone/.test(UA) ? 'iPhone' : /Android/.test(UA) ? 'Android' : '', os = ((UA.match(/\(([^)]+)\)/) || [])[1] || '').replace(/;\s*wv\b/, '').replace(/\s*Build\/.*$/, ''); let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {} const q = ph ? ['v2', ph, Math.min(screen.width, screen.height), Math.max(screen.width, screen.height), Math.round((window.devicePixelRatio || 1) * 100)].concat(ph === 'Android' ? [navigator.hardwareConcurrency || '', navigator.deviceMemory || ''] : []).join('|') : [os, screen.width, screen.height, window.devicePixelRatio, tz, (navigator.language || '').slice(0, 2), navigator.hardwareConcurrency || '', navigator.maxTouchPoints || ''].join('|'); let a = 0x811c9dc5, b = 0x01000193; for (let i = 0; i < q.length; i++) { const c = q.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = Math.imul(b ^ c, 2246822507) >>> 0; } return 'fp-' + a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0'); })();
   const VID = v => /^[0-9a-f]{8}-[0-9a-f-]{27}$|kinescope\.io\/[A-Za-z0-9_/-]{8,}|mediadelivery\.net\/(embed|play)\//i.test(v);
   const TVS = /Web0S|Tizen|SMART-TV|SmartTV|HbbTV|BRAVIA|AFT[A-Z]|CrKey/i;
   /* компьютер дээр кино тоглохгүй, төлбөр төлж болно. Сервер мөн адил шалгадаг, админд нээлттэй */
@@ -739,7 +740,7 @@
   /* хамгаалалттай (DRM) кино Фэйсбүүк, Мессенжер доторх цонхонд тоглохгүй: тоглох эсэхийг шалгаад, болохгүй бол Chrome эсвэл Safari руу нэг товчоор шилжүүлнэ */
   let HERE = false, DBAD = null;
   const drmBad = () => DBAD || (DBAD = new Promise(ok => { const go1 = () => { const t = setTimeout(() => ok(inApp()), 7000); (inApp() ? window.DRM.test() : window.DRM.quick()).catch(() => 'no').then(r => { clearTimeout(t); ok(r !== 'yes'); }); }; if (window.DRM && window.DRM.quick) return go1(); const c = document.createElement('script'); c.src = 'lib/drm.js?v=2'; c.onload = go1; c.onerror = () => { DBAD = null; ok(inApp()); }; document.head.append(c); }));
-  function outBox(id, m, pl) {
+  function outBox(id, m, pl) { plog(id, 'drm');
     const a = /Android/i.test(UA), i = /iPhone|iPad|iPod/i.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), n = i ? 'Safari' : 'Chrome', ia = inApp(), h = '#/watch/' + id, c = document.createElement('div'); let code = '', tm = 0;
     c.className = 'ox'; c.innerHTML = `<div class="im sq">${screen(m, { plain: true })}</div><div><h2>Киногоо ${n} дээр үзнэ</h2><p>${ia ? 'Хуулахаас хамгаалсан кино Фэйсбүүк, Мессенжер дотор тоглохгүй. Доорх товчийг дарахад кино тань шууд нээгдэнэ.' : 'Энэ хөтөч хамгаалалттай кино тоглуулдаггүй. Нууц (incognito) цонх бол хаагаад энгийн ' + n + '-оор нээгээрэй.'}</p><button class="b big" type="button" id="oxg">${n} дээр нээх</button>${ia ? `<p class="oxs">Товч ажиллахгүй бол:</p><ol><li>Дэлгэцийн баруун дээд <b>•••</b> дээр дарна</li><li><b>${a ? 'Open in Chrome' : 'Open in external browser'}</b> сонгоно</li></ol>` : ''}<p class="nt">Төлсөн эрх тань хэвээрээ.${ia ? '' : ' Төлбөр төлсөн дугаараараа нэвтэрнэ.'} <button class="lk" type="button" id="oxh">Энд тоглуулж үзэх</button></p></div>`;
     pl.replaceWith(c); const w = $('#wn'); if (w) w.innerHTML = '';
@@ -752,13 +753,15 @@
   }
   /* Тоглуулагч нээгдэхгүй хар үлдвэл өөрөө нэг дахин ачаална, болохгүй бол юу хийхийг хэлнэ. Тохиолдол бүрийг бүртгэнэ. */
   const TRY = {};
+  /* Үзэж чадаагүй шалтгаан, жинхэнэ тоглож эхэлсэн мөч бүрийг бүртгэнэ (админ → Хэрэглэгч). Видео серверт хүрч байгаа эсэхийг хамт бичнэ */
+  const plog = async (id, s) => { let i = null; if (s === 'stuck' || s === 'retry') { const t = async u => { const a = performance.now(); try { await fetch(u, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(7000) }); return Math.round(performance.now() - a) + 'ms'; } catch (e) { return 'X'; } }; i = 'kinescope ' + await t('https://kinescope.io/favicon.ico') + ', player ' + await t('https://player.kinescope.io/latest/iframe.player.js'); } rpc('player', { _token: tok(), _film: +id, _stage: s, _ua: UA, _info: i }).catch(() => {}); };
   function wake(id, pl, ping) {
     const box = $('#phb'), ios = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent); let ok = false, n = 0, hid = 0, end = false;
-    const log = s => { rpc('player', { _token: tok(), _film: +id, _stage: s, _ua: navigator.userAgent }).catch(() => {}); };
+    const log = s => plog(id, s);
     const redo = s => { if (end) return; end = true; log(s); TRY[id] = (TRY[id] || 0) + 1; if (pl.isConnected) render(); };
     const help = big => { if (!box) return; box.innerHTML = `<div class="pn2 sq"><h3>${big ? 'Тоглуулагч нээгдсэнгүй' : 'Дэлгэц хар байвал'}</h3><p class="soft">Таны эрх хэвээрээ байгаа. Эхлээд дахин ачаална уу.</p><button class="b" type="button" id="phr">Дахин ачаалах</button><p><b>Тэгээд ч болохгүй бол</b></p><ul><li>Wi-Fi байсан бол дата руу, дата байсан бол Wi-Fi руу сэлгэнэ</li><li>VPN болон зар хаагч (ad blocker) асаалттай бол унтраана</li>${ios ? '<li>Утасны Тохиргоо (Settings) → нэрээ дарна → iCloud → Private Relay асаалттай бол унтраана</li>' : ''}<li>${ios ? 'Safari, Chrome хоёрын нөгөөгөөр нь' : 'Chrome-оор'} mbtv.mn нээж, ижил дугаараараа нэвтэрнэ</li></ul></div>`; on('#phr', 'click', () => { end = false; redo('asked'); }); };
     if (box) { box.innerHTML = '<button class="lk" type="button" id="pho">Кино гарахгүй, дэлгэц хар байна уу?</button>'; on('#pho', 'click', () => help(false)); }
-    const t = setInterval(() => { if (!pl.isConnected) return clearInterval(t); if (document.hidden || ok || end || ++n < 20) return; if (!TRY[id] && !pl.contains(document.activeElement)) return redo('retry'); end = true; help(true); log('stuck'); }, 1000); timers.push(t);
+    const t = setInterval(() => { if (!pl.isConnected) return clearInterval(t); if (document.hidden || ok || end || ++n < 12) return; if (!TRY[id] && !pl.contains(document.activeElement)) return redo('retry'); end = true; help(true); log('stuck'); }, 1000); timers.push(t);
     const back = async () => { if (document.hidden) { hid = Date.now(); return; } const far = ok && hid && Date.now() - hid > 3e4; hid = 0; if (far && !await Promise.race([ping(), new Promise(r => setTimeout(r, 6000, false))]) && pl.isConnected && !document.hidden) { end = false; redo('revived'); } };
     document.addEventListener('visibilitychange', back); obs.push({ disconnect: () => document.removeEventListener('visibilitychange', back) });
     return { ok: () => { if (ok) return; ok = true; if (TRY[id]) log('ok'); TRY[id] = 0; }, blind: () => { end = true; help(false); log('stuck'); } };
@@ -768,7 +771,7 @@
     on('#fsb', 'click', fs); pl.addEventListener('contextmenu', e => e.preventDefault());
     on('#hall', 'click', (e, b) => { const h = root.classList.toggle('hall'); b.setAttribute('aria-pressed', String(h)); b.innerHTML = I.bulb + (h ? 'Гэрэл асаах' : 'Гэрэл унтраах'); });
     const x = await rpc('watch', { _token: tok(), _film: +id, _touch: navigator.maxTouchPoints > 1 }); if (!pl.isConnected) return; const wn = $('#wn'); if (x.pc) { PC = true; return render(); }
-    if (x.error === 'device') { take(x.me); wn.textContent = 'Нэг төхөөрөмжөө гаргасны дараа кино нээгдэнэ.'; return full(); }
+    if (x.error === 'device') { plog(id, 'limit'); take(x.me); wn.textContent = 'Нэг төхөөрөмжөө гаргасны дараа кино нээгдэнэ.'; return full(); }
     if (x.auth || /түрээслэх/.test(x.error || '')) { toast(x.error); sync(true); return go(x.auth ? '#/login?next=/watch/' + id : '#/m/' + id); }
     if (x.error || !x.video) { $('#bf').remove(); wn.innerHTML = x.error ? esc(x.error) + ' Таны эрх хэвээрээ. <button class="lk" type="button" id="ag2">Дахин ачаалах</button>' : 'Энэ киноны бичлэг хараахан ороогүй байна. Орсны дараа эндээс үзнэ.'; on('#ag2', 'click', render); return; }
     wn.innerHTML = inApp() ? 'Видео гарахгүй бол <button class="lk" type="button" id="ob">Хөтөч дээр нээх</button>' : ''; on('#ob', 'click', () => guide());
@@ -776,7 +779,7 @@
     let ls = 0, st = false, lp = 0, cur = null, on1 = false, say = () => {}; const sv = S.get('prog', {})[id], drop = () => { const b = $('#bf'); if (b) b.remove(); };
     const send = () => { if (!cur) return; lp = Date.now(); fetch(API.url + '/rest/v1/rpc/mbtv_prog', { method: 'POST', keepalive: true, headers: { apikey: API.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ _token: tok(), _film: +id, _t: Math.round(cur.seconds), _d: Math.ceil(cur.duration) }) }).catch(() => {}); };
     const done = () => { const p = S.get('prog', {}); delete p[id]; S.set('prog', p); upNext(m, pl); };
-    const tick = v => { if (!v || !v.duration) return; const p = S.get('prog', {}); if (!st) { st = true; if (sv && sv.t > 20 && sv.t < v.duration - 60 && v.seconds < 10) { say({ method: 'setCurrentTime', value: sv.t }); toast('Зогсоосон газраас үргэлжиллээ'); return; } } if (Date.now() - ls < 4000) return; ls = Date.now(); if (v.seconds > v.duration - 45) delete p[id]; else p[id] = { t: v.seconds, d: v.duration }; S.set('prog', p); cur = v; if (Date.now() - lp > 6e4 || !lp) send(); };
+    const tick = v => { if (!v || !v.duration) return; const p = S.get('prog', {}); if (!st) { st = true; plog(id, 'play'); if (sv && sv.t > 20 && sv.t < v.duration - 60 && v.seconds < 10) { say({ method: 'setCurrentTime', value: sv.t }); toast('Зогсоосон газраас үргэлжиллээ'); return; } } if (Date.now() - ls < 4000) return; ls = Date.now(); if (v.seconds > v.duration - 45) delete p[id]; else p[id] = { t: v.seconds, d: v.duration }; S.set('prog', p); cur = v; if (Date.now() - lp > 6e4 || !lp) send(); };
     if (/(^|\.)kinescope\.io$/.test(new URL(x.video).hostname)) {
       if (!HERE && await drmBad()) { if (pl.isConnected) outBox(id, m, pl); return; } if (!pl.isConnected) return;
       const h = document.createElement('div'); h.className = 'kinp'; pl.prepend(h); const u = user() || {};
